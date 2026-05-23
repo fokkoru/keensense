@@ -1,0 +1,641 @@
+/* ========== Popup states canvas — full-width stacked ========== */
+
+.pstate-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* Each state is a full-width row: a LEFT rail of context/notes, a RIGHT "simulated browser" with the real-size popup */
+.pstate-cell {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+@media (max-width: 960px) {
+  .pstate-cell { grid-template-columns: 1fr; }
+}
+
+/* LEFT rail — state meta + annotations */
+.pstate-rail {
+  padding: 22px 22px 20px;
+  border-right: 1px solid var(--border);
+  background: var(--surface-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+@media (max-width: 960px) {
+  .pstate-rail { border-right: none; border-bottom: 1px solid var(--border); }
+}
+
+.pstate-rail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pstate-rail-letter {
+  width: 26px; height: 26px;
+  border-radius: 7px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  display: grid; place-items: center;
+}
+.pstate-rail-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pstate-rail-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  line-height: 1.3;
+}
+.pstate-rail-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.pstate-rail-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+.pstate-rail-note {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.pstate-rail-note::before {
+  content: '';
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-top: 6px;
+  justify-self: start;
+  margin-left: 4px;
+  opacity: 0.7;
+}
+.pstate-rail-note strong { color: var(--text); font-weight: 600; }
+
+/* RIGHT — simulated browser stage showing the popup anchored in its toolbar */
+.pstate-stage {
+  position: relative;
+  min-height: 640px;
+  background:
+    radial-gradient(ellipse 800px 400px at 70% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--surface) 0%, var(--surface-raised) 100%);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Fake browser chrome */
+.pstate-chrome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  backdrop-filter: blur(8px);
+}
+.pstate-chrome-dots { display: flex; gap: 6px; }
+.pstate-chrome-dots span {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+.pstate-chrome-dots span:nth-child(1) { background: #ff5f57; }
+.pstate-chrome-dots span:nth-child(2) { background: #febc2e; }
+.pstate-chrome-dots span:nth-child(3) { background: #28c840; }
+
+.pstate-chrome-addr {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  max-width: 520px;
+  min-width: 0;
+}
+.pstate-chrome-addr-fav {
+  width: 12px; height: 12px;
+  border-radius: 3px;
+  display: grid; place-items: center;
+  font-size: 7px; font-weight: 700; color: white;
+  flex-shrink: 0;
+}
+.pstate-chrome-addr-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+.pstate-chrome-addr-lock {
+  color: var(--text-dim);
+  font-size: 9px;
+}
+
+.pstate-chrome-toolbar {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  align-items: center;
+  flex-shrink: 0;
+}
+.pstate-chrome-ext {
+  width: 26px; height: 26px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: grid; place-items: center;
+  font-size: 11px; font-weight: 700;
+  color: var(--text-dim);
+}
+.pstate-chrome-ext.is-sense {
+  padding: 4px;
+  background: linear-gradient(135deg, var(--sense-cyan), var(--sense-cyan-strong));
+  border-color: transparent;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 40%, transparent);
+  position: relative;
+}
+.pstate-chrome-ext.is-sense img,
+.pstate-chrome-ext.is-sense svg { width: 100%; height: 100%; display: block; }
+.pstate-chrome-ext.is-sense.has-badge::after {
+  content: '';
+  position: absolute;
+  top: -3px; right: -3px;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--hot);
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--hot) 60%, transparent);
+}
+
+/* Page body — faint hint of a real site underneath */
+.pstate-page {
+  flex: 1;
+  position: relative;
+  padding: 24px 32px 40px;
+  min-height: 590px;
+  overflow: hidden;
+}
+.pstate-page-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  opacity: 0.45;
+  pointer-events: none;
+  filter: saturate(0.6);
+}
+.pstate-sk-row { display: flex; gap: 16px; align-items: center; }
+.pstate-sk-box {
+  background: var(--border);
+  border-radius: 6px;
+  height: 14px;
+}
+.pstate-sk-thumb {
+  width: 120px; height: 90px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 15%, var(--surface-raised)), var(--surface-raised));
+  flex-shrink: 0;
+}
+.pstate-sk-title { height: 22px; width: 60%; }
+.pstate-sk-line { width: 90%; }
+.pstate-sk-line.short { width: 55%; }
+
+/* The real popup — anchored top-right like a browser extension popup actually sits */
+.pstate-popup-anchor {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  z-index: 5;
+  filter: drop-shadow(0 20px 40px rgba(6, 32, 24, 0.25));
+}
+[data-theme='dark'] .pstate-popup-anchor {
+  filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.5));
+}
+
+/* Little tail pointing up to the toolbar ext icon */
+.pstate-popup-anchor::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  right: 24px;
+  width: 14px; height: 14px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  transform: rotate(45deg);
+  z-index: 1;
+}
+
+.pstate-popup-anchor .popup {
+  width: 360px;
+  position: relative;
+  z-index: 2;
+}
+
+/* ============================================================== */
+/* State B (detected, not tracked)                                 */
+/* ============================================================== */
+.pstate-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent 65%),
+    var(--surface-raised);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-md);
+  font-size: 11.5px;
+  color: var(--text);
+  line-height: 1.35;
+}
+.pstate-banner-text { min-width: 0; }
+.pstate-banner-text strong { font-weight: 600; }
+.pstate-banner-pulse {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  animation: pulse-ring 2s infinite;
+  flex-shrink: 0;
+}
+
+.pstate-picker { display: flex; flex-direction: column; gap: 6px; }
+.pstate-picker-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+.pstate-picker-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.pstate-pick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms, color 120ms, background 120ms;
+}
+.pstate-pick-chip:hover { border-color: var(--border-strong); color: var(--text); }
+.pstate-pick-chip.active {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+.pstate-pick-dot { width: 7px; height: 7px; border-radius: 50%; }
+.pstate-pick-new { border-style: dashed; color: var(--text-dim); }
+
+.pstate-target {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+.pstate-target-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+.pstate-target-icon { display: grid; place-items: center; }
+.pstate-target-body {
+  padding: 4px 12px 10px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: fade-up 200ms ease-out;
+}
+.pstate-target-suggest { display: flex; gap: 4px; flex-wrap: wrap; }
+.pstate-sug {
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.pstate-sug.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+}
+.pstate-target-note {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+.pstate-preview { display: flex; flex-direction: column; gap: 6px; }
+.pstate-preview-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+.pstate-preview-delta {
+  font-family: var(--font-mono);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* .pstate-track-btn — track CTA inherits .btn-primary accent treatment */
+
+/* ============================================================== */
+/* State C (multiple products)                                     */
+/* ============================================================== */
+.pop-body-multi { gap: 10px; }
+.pstate-multi-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border);
+}
+.pstate-multi-sort {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.pstate-multi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pstate-multi-row {
+  display: grid;
+  grid-template-columns: auto 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 120ms, background 120ms;
+}
+.pstate-multi-row:hover { border-color: var(--border-strong); }
+.pstate-multi-row.active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+.pstate-multi-row input[type=radio] { display: none; }
+.pstate-multi-radio {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  flex-shrink: 0;
+}
+.pstate-multi-row.active .pstate-multi-radio {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+.pstate-multi-thumb {
+  width: 40px; height: 40px;
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.pstate-multi-body { min-width: 0; }
+.pstate-multi-title {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.pstate-multi-meta { display: flex; gap: 4px; margin-top: 3px; }
+.pstate-multi-price { text-align: right; }
+.pstate-multi-now {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1;
+}
+.pstate-multi-delta {
+  font-size: 10px;
+  color: var(--green);
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.pstate-multi-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  line-height: 1.4;
+  padding: 6px 8px;
+  background: var(--surface-raised);
+  border-radius: 6px;
+}
+.pstate-multi-hint svg { margin-top: 2px; flex-shrink: 0; }
+
+/* ============================================================== */
+/* State D (no product)                                            */
+/* ============================================================== */
+.pop-body-empty {
+  align-items: center;
+  text-align: center;
+  padding-top: 18px;
+  padding-bottom: 14px;
+}
+
+.pstate-empty-vis {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  margin: 4px auto 6px;
+  display: grid;
+  place-items: center;
+}
+.pstate-empty-ring {
+  position: absolute;
+  inset: 14px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 50%;
+  animation: spin 12s linear infinite;
+  opacity: 0.6;
+}
+.pstate-empty-ring-2 {
+  inset: 0;
+  border-style: dotted;
+  opacity: 0.3;
+  animation-direction: reverse;
+  animation-duration: 18s;
+}
+.pstate-empty-core {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+}
+
+.pstate-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.pstate-empty-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  max-width: 280px;
+  margin: 0 auto;
+}
+.pstate-empty-cta-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px auto 10px;
+}
+.pstate-empty-cta-row .btn-ghost { white-space: nowrap; }
+
+.pstate-empty-recent {
+  width: 100%;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  text-align: left;
+}
+.pstate-empty-recent-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  color: var(--green);
+  margin-bottom: 8px;
+  white-space: nowrap;
+}
+.pstate-empty-recent-head > span:first-of-type { white-space: nowrap; }
+.pstate-empty-recent-more {
+  font-family: var(--font-mono);
+  color: var(--text-dim);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pstate-empty-drops {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pstate-empty-drop {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  transition: background 120ms;
+  cursor: pointer;
+}
+.pstate-empty-drop-body { min-width: 0; }
+.pstate-empty-drop:hover { background: var(--hover); }
+.pstate-empty-drop-thumb {
+  width: 28px; height: 28px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+}
+.pstate-empty-drop-title {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.pstate-empty-drop-meta {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin-top: 3px;
+  font-size: 10.5px;
+  flex-wrap: wrap;
+}
+.pstate-empty-drop-was {
+  color: var(--text-dim);
+  text-decoration: line-through;
+}
+.pstate-empty-drop-pct {
+  color: var(--green);
+  font-weight: 600;
+  margin-left: auto;
+}
+
+/* Keep footer buttons on one line */
+.pstate-popup-anchor .pop-foot .btn-primary,
+.pstate-popup-anchor .pop-foot .btn-ghost { white-space: nowrap; }

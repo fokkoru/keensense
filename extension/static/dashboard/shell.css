@@ -1,0 +1,465 @@
+/* Always reserve the scrollbar column so switching tabs with shorter content
+   doesn't reflow the centered card horizontally. `scrollbar-gutter: stable`
+   isn't reliable here because the global custom `::-webkit-scrollbar` width
+   opts the document out of overlay-scrollbar layout. */
+html {
+  overflow-y: scroll;
+}
+
+/* Dashboard-scoped design tokens — KeenSense cyan accent inside the dashboard only.
+   Popups and other surfaces keep the global green accent. The existing CSS
+   references --blue / --blue-bg / --blue-border directly in many places, so
+   aliasing those here keeps every rule accent-correct without touching theme.css. */
+.dashboard {
+  --accent: #0ea5a0;
+  --accent-strong: #14d1c3;
+  --accent-bg: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 25%, transparent);
+  --blue: var(--accent);
+  --blue-light: var(--accent-strong);
+  --blue-bg: var(--accent-bg);
+  --blue-border: var(--accent-border);
+  accent-color: var(--accent);
+}
+:root[data-theme='dark'] .dashboard {
+  --accent: #14d1c3;
+  --accent-strong: #0ea5a0;
+}
+
+/* Outer container — 14px radius card with sticky topbar */
+.dashboard {
+  max-width: 1200px;
+  margin: 24px auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+
+/* Noise overlay — dark mode only */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: none;
+}
+
+/* Topbar — brand · tabs · search in one row (matches design dashboard.jsx) */
+.dashboard-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.tpl-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-right: 16px;
+  border-right: 1px solid var(--border);
+  height: 28px;
+}
+
+.tpl-header-mark {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.tpl-header-mark img,
+.tpl-header-mark svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.tpl-header-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.tpl-header-sep {
+  color: var(--text-dim);
+  font-weight: 300;
+}
+
+.tpl-header-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.tpl-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.topbar-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 280px;
+  height: 32px;
+  padding: 0 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  transition: border-color 150ms ease;
+}
+
+.topbar-search:focus-within {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.topbar-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  padding: 0;
+}
+
+.topbar-search input::placeholder {
+  color: var(--text-muted);
+}
+
+.dashboard .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background 150ms ease;
+}
+
+.dashboard .btn-ghost:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.llm-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tag-violet) 14%, transparent);
+  color: var(--tag-violet);
+  letter-spacing: 0.3px;
+  border: 1px solid color-mix(in srgb, var(--tag-violet) 30%, transparent);
+}
+
+/* Footer — bookends the header, brand on the left, links on the right */
+.tpl-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 20px;
+  color: var(--text-dim);
+}
+
+.tpl-footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-dim);
+  min-width: 0;
+}
+
+.tpl-footer-name {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.tpl-footer-sep {
+  color: var(--text-dim);
+}
+
+.tpl-footer-version {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.tpl-footer-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.tpl-footer-nav a {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.tpl-footer-nav a:hover {
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+
+/* Inner wrapper — holds the tab strip and the active tab body */
+.dash-body {
+  padding: 0 24px 32px;
+}
+
+/* Tabs sit inline inside the header, between brand and search */
+.tpl-header-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tpl-header-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.dash-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color 150ms ease,
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.dash-tab:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.dash-tab.active {
+  color: var(--text);
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+}
+
+.dash-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-tab.active .dash-tab-count {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.dashboard-content {
+  padding: 4px 0 0;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .dashboard {
+    margin: 12px;
+  }
+
+  .dash-body {
+    padding: 0 16px 24px;
+  }
+
+  .dashboard-header {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 16px;
+  }
+
+  .tpl-header-brand {
+    border-right: none;
+    padding-right: 0;
+  }
+
+  .tpl-header-tabs {
+    order: 3;
+    flex-basis: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tpl-header-right {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .topbar-search {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+
+  .dash-tab {
+    flex-shrink: 0;
+  }
+
+  .tpl-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .tpl-footer-nav {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard {
+    margin: 8px;
+  }
+
+  .dash-body {
+    padding: 0 12px 20px;
+  }
+
+  .dashboard-header {
+    padding: 12px;
+  }
+}
+
+/* Dark-mode overrides */
+[data-theme='dark'] .llm-badge {
+  color: var(--tag-violet);
+}
+
+[data-theme='dark'] body::before {
+  background: var(--noise-pattern);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ─── Bulk-pause banner — top of dashboard products tab ───────────────── */
+.bulk-pause {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--hot-bg);
+  border: 1px solid var(--hot-border);
+  color: var(--text);
+  font-size: 12.5px;
+  margin-bottom: 12px;
+  position: relative;
+  overflow: hidden;
+}
+.bulk-pause::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 7px,
+    color-mix(in srgb, var(--hot) 7%, transparent) 7px 9px
+  );
+  pointer-events: none;
+}
+.bulk-pause > * {
+  position: relative;
+}
+.bulk-pause-glyph {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--hot) 22%, var(--surface));
+  color: var(--hot-strong);
+  flex-shrink: 0;
+}
+.bulk-pause-text {
+  flex: 1;
+  min-width: 0;
+}
+.bulk-pause-text strong {
+  font-weight: 600;
+}
+.bulk-pause-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.bulk-pause-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 11.5px/1 var(--font-sans);
+  padding: 7px 11px;
+  border-radius: 7px;
+  border: none;
+  background: var(--accent);
+  color: #062018;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}

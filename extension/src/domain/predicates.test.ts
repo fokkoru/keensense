@@ -1,0 +1,586 @@
+import { describe, it, expect } from 'vitest';
+import type { TrackedProduct, StoreProfile, ExtensionSettings, PriceEntry } from '../shared/types';
+import {
+  hasDroppedBelowBaseline,
+  isAtTargetPrice,
+  dropPercent,
+  meetsDropThreshold,
+  discountPercent,
+  hasMeaningfulHistory,
+  isCheckable,
+  isAvailable,
+  isPermissionBlocked,
+  shouldTransitionToError,
+  stockChangePriority,
+  shouldNotifyPriceDrop,
+  shouldFireStockNotification,
+  shouldNotifyDiscount,
+  shouldNotifyProductGone,
+  hasUsefulStoreDetails,
+  storeTypeTrustLevel,
+  isLlmActive,
+} from './predicates';
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+function makePriceHistory(prices: number[], spans: number[]): PriceEntry[] {
+  const start = 1_700_000_000_000;
+  return prices.map((price, i) => ({ price, timestamp: start + spans[i] }));
+}
+
+function makeProduct(overrides: Partial<TrackedProduct> = {}): TrackedProduct {
+  return {
+    id: 'p1',
+    url: 'https://example.com/item',
+    title: 'Example',
+    extractionMethod: 'schema_jsonld',
+    originalPrice: 100,
+    currentPrice: 80,
+    currency: 'USD',
+    priceHistory: [],
+    createdAt: Date.now(),
+    lastCheckedAt: Date.now(),
+    consecutiveErrors: 0,
+    consecutiveDowngrades: 0,
+    status: 'active',
+    ...overrides,
+  };
+}
+
+function makeSettings(overrides: Partial<ExtensionSettings> = {}): ExtensionSettings {
+  return {
+    checkIntervalMin: 60,
+    priceDropThresholdPct: 5,
+    enableNotifications: true,
+    enableStockNotifications: true,
+    notifyOnOutOfStock: false,
+    enableDiscountNotifications: true,
+    ...overrides,
+  };
+}
+
+function makeStoreProfile(overrides: Partial<StoreProfile> = {}): StoreProfile {
+  return {
+    domain: 'example.com',
+    socialProfiles: [],
+    hasBusinessId: false,
+    lastUpdatedAt: Date.now(),
+    ...overrides,
+  };
+}
+
+// --- hasDroppedBelowBaseline ---
+
+describe('hasDroppedBelowBaseline', () => {
+  it('returns true when current price is below original', () => {
+    const product = makeProduct({ originalPrice: 100, currentPrice: 80 });
+    expect(hasDroppedBelowBaseline(product)).toBe(true);
+  });
+
+  it('returns false when current price equals original', () => {
+    const product = makeProduct({ originalPrice: 100, currentPrice: 100 });
+    expect(hasDroppedBelowBaseline(product)).toBe(false);
+  });
+
+  it('returns false when current price is above original', () => {
+    const product = makeProduct({ originalPrice: 100, currentPrice: 120 });
+    expect(hasDroppedBelowBaseline(product)).toBe(false);
+  });
+
+  it('returns false when originalPrice is null', () => {
+    const product = makeProduct({ originalPrice: null, currentPrice: 80 });
+    expect(hasDroppedBelowBaseline(product)).toBe(false);
+  });
+
+  it('returns false when currentPrice is null', () => {
+    const product = makeProduct({ originalPrice: 100, currentPrice: null });
+    expect(hasDroppedBelowBaseline(product)).toBe(false);
+  });
+
+  it('returns false when both prices are null', () => {
+    const product = makeProduct({ originalPrice: null, currentPrice: null });
+    expect(hasDroppedBelowBaseline(product)).toBe(false);
+  });
+});
+
+// --- isAtTargetPrice ---
+
+describe('isAtTargetPrice', () => {
+  it('returns true when current price is below target', () => {
+    const product = makeProduct({ currentPrice: 80, targetPrice: 90 });
+    expect(isAtTargetPrice(product)).toBe(true);
+  });
+
+  it('returns true when current price equals target', () => {
+    const product = makeProduct({ currentPrice: 90, targetPrice: 90 });
+    expect(isAtTargetPrice(product)).toBe(true);
+  });
+
+  it('returns false when current price is above target', () => {
+    const product = makeProduct({ currentPrice: 100, targetPrice: 90 });
+    expect(isAtTargetPrice(product)).toBe(false);
+  });
+
+  it('returns false when targetPrice is undefined', () => {
+    const product = makeProduct({ currentPrice: 80, targetPrice: undefined });
+    expect(isAtTargetPrice(product)).toBe(false);
+  });
+
+  it('returns false when currentPrice is null', () => {
+    const product = makeProduct({ currentPrice: null, targetPrice: 90 });
+    expect(isAtTargetPrice(product)).toBe(false);
+  });
+});
+
+// --- dropPercent ---
+
+describe('dropPercent', () => {
+  it('calculates drop percentage', () => {
+    expect(dropPercent(100, 80)).toBe(20);
+  });
+
+  it('returns 0 for zero old price', () => {
+    expect(dropPercent(0, 50)).toBe(0);
+  });
+
+  it('rounds to nearest integer', () => {
+    expect(dropPercent(100, 67)).toBe(33);
+  });
+
+  it('returns negative for price increase', () => {
+    expect(dropPercent(100, 120)).toBe(-20);
+  });
+});
+
+// --- meetsDropThreshold ---
+
+describe('meetsDropThreshold', () => {
+  it('returns true when drop meets threshold', () => {
+    expect(meetsDropThreshold(100, 90, 10)).toBe(true);
+  });
+
+  it('returns true when drop exceeds threshold', () => {
+    expect(meetsDropThreshold(100, 80, 10)).toBe(true);
+  });
+
+  it('returns false when drop is below threshold', () => {
+    expect(meetsDropThreshold(100, 95, 10)).toBe(false);
+  });
+
+  it('returns false when price increased', () => {
+    expect(meetsDropThreshold(100, 110, 5)).toBe(false);
+  });
+
+  it('returns false when old price is zero', () => {
+    expect(meetsDropThreshold(0, 50, 5)).toBe(false);
+  });
+
+  it('returns false when prices are equal', () => {
+    expect(meetsDropThreshold(100, 100, 5)).toBe(false);
+  });
+});
+
+// --- discountPercent ---
+
+describe('discountPercent', () => {
+  it('calculates discount percentage', () => {
+    expect(discountPercent(100, 80)).toBe(20);
+  });
+
+  it('returns 0 for zero list price', () => {
+    expect(discountPercent(0, 50)).toBe(0);
+  });
+
+  it('returns 0 when sale price equals list price', () => {
+    expect(discountPercent(100, 100)).toBe(0);
+  });
+
+  it('returns 0 when sale price exceeds list price', () => {
+    expect(discountPercent(100, 120)).toBe(0);
+  });
+});
+
+// --- hasMeaningfulHistory ---
+
+describe('hasMeaningfulHistory', () => {
+  it('returns false for empty history', () => {
+    expect(hasMeaningfulHistory([])).toBe(false);
+  });
+
+  it('returns false for single observation', () => {
+    expect(hasMeaningfulHistory(makePriceHistory([100], [0]))).toBe(false);
+  });
+
+  it('returns false for two observations even spanning 48h (count gate)', () => {
+    expect(hasMeaningfulHistory(makePriceHistory([100, 90], [0, 2 * DAY]))).toBe(false);
+  });
+
+  it('returns false for three observations spanning only 23h (span gate)', () => {
+    expect(hasMeaningfulHistory(makePriceHistory([100, 95, 90], [0, HOUR, 23 * HOUR]))).toBe(false);
+  });
+
+  it('returns true for three observations spanning 25h', () => {
+    expect(hasMeaningfulHistory(makePriceHistory([100, 95, 90], [0, HOUR, 25 * HOUR]))).toBe(true);
+  });
+
+  it('returns true for many observations across a week', () => {
+    const spans = [0, DAY, 2 * DAY, 3 * DAY, 4 * DAY, 5 * DAY, 7 * DAY];
+    expect(hasMeaningfulHistory(makePriceHistory([10, 10, 10, 10, 10, 10, 10], spans))).toBe(true);
+  });
+});
+
+// --- isCheckable ---
+
+describe('isCheckable', () => {
+  it('returns true for active without pausedReason', () => {
+    expect(isCheckable({ status: 'active', pausedReason: undefined })).toBe(true);
+  });
+
+  it('returns true for degraded without pausedReason', () => {
+    expect(isCheckable({ status: 'degraded', pausedReason: undefined })).toBe(true);
+  });
+
+  it('returns false for error status', () => {
+    expect(isCheckable({ status: 'error', pausedReason: undefined })).toBe(false);
+  });
+
+  it('returns false when pausedReason is set even if status is active', () => {
+    expect(isCheckable({ status: 'active', pausedReason: 'user' })).toBe(false);
+    expect(isCheckable({ status: 'active', pausedReason: 'page_not_found' })).toBe(false);
+    expect(isCheckable({ status: 'active', pausedReason: 'stock_discontinued' })).toBe(false);
+  });
+
+  it('returns false when pausedReason is set even if status is degraded', () => {
+    expect(isCheckable({ status: 'degraded', pausedReason: 'user' })).toBe(false);
+  });
+});
+
+// --- isAvailable ---
+
+describe('isAvailable', () => {
+  it('returns true for in_stock', () => {
+    expect(isAvailable('in_stock')).toBe(true);
+  });
+
+  it('returns true for back_order', () => {
+    expect(isAvailable('back_order')).toBe(true);
+  });
+
+  it('returns true for unknown', () => {
+    expect(isAvailable('unknown')).toBe(true);
+  });
+
+  it('returns true for undefined', () => {
+    expect(isAvailable(undefined)).toBe(true);
+  });
+
+  it('returns false for out_of_stock', () => {
+    expect(isAvailable('out_of_stock')).toBe(false);
+  });
+
+  it('returns false for discontinued', () => {
+    expect(isAvailable('discontinued')).toBe(false);
+  });
+});
+
+// --- isPermissionBlocked ---
+
+describe('isPermissionBlocked', () => {
+  it('returns true when errorMessage is the permission_required sentinel', () => {
+    // Arrange
+    const product = makeProduct({ errorMessage: 'permission_required' });
+
+    // Act / Assert
+    expect(isPermissionBlocked(product)).toBe(true);
+  });
+
+  it('returns true even when consecutiveErrors is non-zero (stale counter)', () => {
+    // Arrange — failed extraction then lost access; gate never reset the counter
+    const product = makeProduct({ errorMessage: 'permission_required', consecutiveErrors: 3 });
+
+    // Act / Assert
+    expect(isPermissionBlocked(product)).toBe(true);
+  });
+
+  it('returns false for a different error message', () => {
+    // Arrange
+    const product = makeProduct({ errorMessage: 'Price element not found' });
+
+    // Act / Assert
+    expect(isPermissionBlocked(product)).toBe(false);
+  });
+
+  it('returns false when errorMessage is undefined', () => {
+    // Arrange
+    const product = makeProduct({ errorMessage: undefined });
+
+    // Act / Assert
+    expect(isPermissionBlocked(product)).toBe(false);
+  });
+});
+
+// --- shouldTransitionToError ---
+
+describe('shouldTransitionToError', () => {
+  it('returns true at threshold', () => {
+    expect(shouldTransitionToError(5)).toBe(true);
+  });
+
+  it('returns true above threshold', () => {
+    expect(shouldTransitionToError(10)).toBe(true);
+  });
+
+  it('returns false below threshold', () => {
+    expect(shouldTransitionToError(4)).toBe(false);
+  });
+});
+
+// --- stockChangePriority ---
+
+describe('stockChangePriority', () => {
+  it('returns high for out_of_stock → in_stock', () => {
+    expect(stockChangePriority('out_of_stock', 'in_stock')).toBe('high');
+  });
+
+  it('returns high for unknown → in_stock', () => {
+    expect(stockChangePriority('unknown', 'in_stock')).toBe('high');
+  });
+
+  it('returns low for in_stock → out_of_stock', () => {
+    expect(stockChangePriority('in_stock', 'out_of_stock')).toBe('low');
+  });
+
+  it('returns medium for in_stock → back_order', () => {
+    expect(stockChangePriority('in_stock', 'back_order')).toBe('medium');
+  });
+
+  it('returns low for any → discontinued', () => {
+    expect(stockChangePriority('in_stock', 'discontinued')).toBe('low');
+    expect(stockChangePriority('out_of_stock', 'discontinued')).toBe('low');
+  });
+
+  it('returns null for same status', () => {
+    expect(stockChangePriority('in_stock', 'in_stock')).toBeNull();
+  });
+
+  it('returns null for unknown → out_of_stock', () => {
+    expect(stockChangePriority('unknown', 'out_of_stock')).toBeNull();
+  });
+
+  it('returns null for back_order → out_of_stock', () => {
+    expect(stockChangePriority('back_order', 'out_of_stock')).toBeNull();
+  });
+});
+
+// --- shouldNotifyPriceDrop ---
+
+describe('shouldNotifyPriceDrop', () => {
+  it('returns true for significant drop with notifications enabled', () => {
+    const settings = makeSettings({ priceDropThresholdPct: 5 });
+    expect(shouldNotifyPriceDrop(100, 90, 'in_stock', settings)).toBe(true);
+  });
+
+  it('returns false when notifications disabled', () => {
+    const settings = makeSettings({ enableNotifications: false });
+    expect(shouldNotifyPriceDrop(100, 90, 'in_stock', settings)).toBe(false);
+  });
+
+  it('returns false for out_of_stock product', () => {
+    const settings = makeSettings();
+    expect(shouldNotifyPriceDrop(100, 90, 'out_of_stock', settings)).toBe(false);
+  });
+
+  it('returns false for discontinued product', () => {
+    const settings = makeSettings();
+    expect(shouldNotifyPriceDrop(100, 90, 'discontinued', settings)).toBe(false);
+  });
+
+  it('returns false when drop is below threshold', () => {
+    const settings = makeSettings({ priceDropThresholdPct: 15 });
+    expect(shouldNotifyPriceDrop(100, 90, 'in_stock', settings)).toBe(false);
+  });
+
+  it('returns false when price increased', () => {
+    const settings = makeSettings();
+    expect(shouldNotifyPriceDrop(100, 110, 'in_stock', settings)).toBe(false);
+  });
+
+  it('returns true for undefined stock (treated as available)', () => {
+    const settings = makeSettings({ priceDropThresholdPct: 5 });
+    expect(shouldNotifyPriceDrop(100, 90, undefined, settings)).toBe(true);
+  });
+});
+
+// --- shouldFireStockNotification ---
+
+describe('shouldFireStockNotification', () => {
+  it('returns true for high priority', () => {
+    const settings = makeSettings();
+    expect(shouldFireStockNotification('high', settings)).toBe(true);
+  });
+
+  it('returns true for medium priority', () => {
+    const settings = makeSettings();
+    expect(shouldFireStockNotification('medium', settings)).toBe(true);
+  });
+
+  it('returns false for low priority without notifyOnOutOfStock', () => {
+    const settings = makeSettings({ notifyOnOutOfStock: false });
+    expect(shouldFireStockNotification('low', settings)).toBe(false);
+  });
+
+  it('returns true for low priority with notifyOnOutOfStock', () => {
+    const settings = makeSettings({ notifyOnOutOfStock: true });
+    expect(shouldFireStockNotification('low', settings)).toBe(true);
+  });
+
+  it('returns false for null priority', () => {
+    const settings = makeSettings();
+    expect(shouldFireStockNotification(null, settings)).toBe(false);
+  });
+
+  it('returns false when stock notifications disabled', () => {
+    const settings = makeSettings({ enableStockNotifications: false });
+    expect(shouldFireStockNotification('high', settings)).toBe(false);
+  });
+});
+
+// --- shouldNotifyDiscount ---
+
+describe('shouldNotifyDiscount', () => {
+  it('returns true when both flags enabled', () => {
+    const settings = makeSettings();
+    expect(shouldNotifyDiscount(settings)).toBe(true);
+  });
+
+  it('returns false when notifications disabled', () => {
+    const settings = makeSettings({ enableNotifications: false });
+    expect(shouldNotifyDiscount(settings)).toBe(false);
+  });
+
+  it('returns false when discount notifications disabled', () => {
+    const settings = makeSettings({ enableDiscountNotifications: false });
+    expect(shouldNotifyDiscount(settings)).toBe(false);
+  });
+});
+
+// --- shouldNotifyProductGone ---
+
+describe('shouldNotifyProductGone', () => {
+  it('returns true when notifications enabled', () => {
+    const settings = makeSettings();
+    expect(shouldNotifyProductGone(settings)).toBe(true);
+  });
+
+  it('returns false when notifications disabled', () => {
+    const settings = makeSettings({ enableNotifications: false });
+    expect(shouldNotifyProductGone(settings)).toBe(false);
+  });
+});
+
+// --- hasUsefulStoreDetails ---
+
+describe('hasUsefulStoreDetails', () => {
+  it('returns true with return policy days', () => {
+    const profile = makeStoreProfile({ returnPolicy: { days: 30 } });
+    expect(hasUsefulStoreDetails(profile)).toBe(true);
+  });
+
+  it('returns true with telephone', () => {
+    const profile = makeStoreProfile({ contactInfo: { telephone: '+1234567890' } });
+    expect(hasUsefulStoreDetails(profile)).toBe(true);
+  });
+
+  it('returns true with address', () => {
+    const profile = makeStoreProfile({ contactInfo: { address: '123 Main St' } });
+    expect(hasUsefulStoreDetails(profile)).toBe(true);
+  });
+
+  it('returns true with social profiles', () => {
+    const profile = makeStoreProfile({ socialProfiles: ['https://twitter.com/store'] });
+    expect(hasUsefulStoreDetails(profile)).toBe(true);
+  });
+
+  it('returns true with business ID', () => {
+    const profile = makeStoreProfile({ hasBusinessId: true });
+    expect(hasUsefulStoreDetails(profile)).toBe(true);
+  });
+
+  it('returns false for empty profile', () => {
+    const profile = makeStoreProfile();
+    expect(hasUsefulStoreDetails(profile)).toBe(false);
+  });
+});
+
+// --- storeTypeTrustLevel ---
+
+describe('storeTypeTrustLevel', () => {
+  it('returns neutral for marketplace', () => {
+    expect(storeTypeTrustLevel('marketplace')).toBe('neutral');
+  });
+
+  it('returns positive for single_brand', () => {
+    expect(storeTypeTrustLevel('single_brand')).toBe('positive');
+  });
+
+  it('returns positive for multi_brand', () => {
+    expect(storeTypeTrustLevel('multi_brand')).toBe('positive');
+  });
+
+  it('returns positive for null', () => {
+    expect(storeTypeTrustLevel(null)).toBe('positive');
+  });
+
+  it('returns positive for undefined', () => {
+    expect(storeTypeTrustLevel(undefined)).toBe('positive');
+  });
+});
+
+// --- isLlmActive ---
+
+describe('isLlmActive', () => {
+  it('returns true when enabled with API key', () => {
+    expect(
+      isLlmActive({
+        llmEnabled: true,
+        apiKey: 'sk-test',
+        provider: 'openai',
+        model: 'gpt-4',
+        chromeAiEnabled: false,
+      })
+    ).toBe(true);
+  });
+
+  it('returns false when enabled without API key', () => {
+    expect(
+      isLlmActive({
+        llmEnabled: true,
+        apiKey: '',
+        provider: 'openai',
+        model: 'gpt-4',
+        chromeAiEnabled: false,
+      })
+    ).toBe(false);
+  });
+
+  it('returns false when disabled with API key', () => {
+    expect(
+      isLlmActive({
+        llmEnabled: false,
+        apiKey: 'sk-test',
+        provider: 'openai',
+        model: 'gpt-4',
+        chromeAiEnabled: false,
+      })
+    ).toBe(false);
+  });
+
+  it('returns false for null', () => {
+    expect(isLlmActive(null)).toBe(false);
+  });
+
+  it('returns false for undefined', () => {
+    expect(isLlmActive(undefined)).toBe(false);
+  });
+});

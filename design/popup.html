@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>keensense.app — Popup</title>
+  <link rel="icon" href="assets/icon128.png"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="styles/theme.css"/>
+  <link rel="stylesheet" href="styles/layout.css"/>
+  <link rel="stylesheet" href="styles/popup.css"/>
+  <link rel="stylesheet" href="styles/logs.css"/>
+  <link rel="stylesheet" href="styles/lists.css"/>
+  <link rel="stylesheet" href="styles/popup-states.css"/>
+  <link rel="stylesheet" href="styles/dashboard.css"/>
+  <link rel="stylesheet" href="styles/paused.css"/>
+  <style>
+    .page-nav { display:flex; gap:8px; margin-left:auto; align-items:center; }
+    .page-nav a {
+      font: 500 12px/1 'Inter', system-ui, sans-serif;
+      color: var(--text-dim); text-decoration:none;
+      padding: 6px 10px; border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .page-nav a.active { color: var(--text); background: var(--surface-2); border-color: var(--border-strong); }
+    .page-nav a:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+
+  <div class="stage">
+    <header class="tpl-header tpl-header--standalone">
+      <div class="tpl-header-brand">
+        <div class="tpl-header-mark"><img src="assets/icon128.png" alt=""/></div>
+        <div class="tpl-header-name">
+          keensense
+          <span class="llm-badge">AI</span>
+        </div>
+        <span class="tpl-header-sep">/</span>
+        <span class="tpl-header-sub">browser extension</span>
+      </div>
+      <div class="tpl-header-tagline">
+        <span class="tpl-scope-kicker">Design spec</span>
+        <span class="tpl-scope-dot">·</span>
+        <span>popup on product pages + state gallery</span>
+      </div>
+      <nav class="tpl-header-right page-nav">
+        <a href="popup.html" class="active">Popup</a>
+        <a href="dashboard.html">Dashboard</a>
+      </nav>
+    </header>
+
+    <section class="canvas-popup-row">
+      <div>
+        <div class="frame-label">
+          <span class="frame-label-num">01</span>
+          <span class="frame-label-title">Popup on a live product page</span>
+          <span class="frame-label-desc">Auto-detected price + click-to-track crosshair + tracked hero</span>
+        </div>
+        <div id="browser-root"></div>
+      </div>
+    </section>
+
+    <section class="canvas-popup-states">
+      <div class="frame-label">
+        <span class="frame-label-num">02</span>
+        <span class="frame-label-title">Popup states</span>
+        <span class="frame-label-desc">Four page contexts · tracked, detected, multi-product, generic page</span>
+      </div>
+      <div id="popup-states-root"></div>
+    </section>
+
+    <section class="canvas-paused-states">
+      <div class="frame-label">
+        <span class="frame-label-num">03</span>
+        <span class="frame-label-title">Paused &amp; resume states</span>
+        <span class="frame-label-desc">Three pause sources · user_paused, page_not_found, stock_discontinued · popup + dashboard + status atom</span>
+      </div>
+      <div id="paused-states-root"></div>
+    </section>
+  </div>
+
+  <!-- Tweaks panel -->
+  <aside id="tweaks" class="tweaks-panel" aria-label="Tweaks">
+    <div class="tweaks-head">
+      <span class="tweaks-title">Tweaks</span>
+      <span style="font-size:10px;color:var(--text-dim);">toggle via toolbar</span>
+    </div>
+    <div class="tweaks-row">
+      <span class="tweaks-label">Accent</span>
+      <div class="tweaks-swatches" id="swatch-row"></div>
+    </div>
+    <div class="tweaks-row">
+      <span class="tweaks-label">Theme</span>
+      <div class="seg" id="theme-seg">
+        <button class="seg-btn" data-theme="light">Light</button>
+        <button class="seg-btn" data-theme="dark">Dark</button>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+      "accent": "#14D1C3",
+      "theme": "light"
+    }/*EDITMODE-END*/;
+
+    const SWATCHES = [
+      { name: 'Mint',         value: '#14D1C3' },
+      { name: 'Mint hi',      value: '#5EEAD4' },
+      { name: 'Neon savings', value: '#00FFA3' },
+      { name: 'Hot pink',     value: '#FF2E88' }
+    ];
+
+    function applyAccent(v) {
+      document.documentElement.style.setProperty('--accent', v);
+      document.documentElement.style.setProperty('--accent-strong', v);
+      document.querySelectorAll('#swatch-row .tweaks-swatch').forEach(b => b.classList.toggle('active', b.dataset.value === v));
+    }
+    function applyTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      document.querySelectorAll('#theme-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === t));
+    }
+
+    const sr = document.getElementById('swatch-row');
+    SWATCHES.forEach(s => {
+      const b = document.createElement('button');
+      b.className = 'tweaks-swatch';
+      b.dataset.value = s.value;
+      b.style.background = s.value;
+      b.title = s.name;
+      b.addEventListener('click', () => {
+        applyAccent(s.value);
+        window.parent.postMessage({ type:'__edit_mode_set_keys', edits:{ accent: s.value } }, '*');
+      });
+      sr.appendChild(b);
+    });
+    document.querySelectorAll('#theme-seg .seg-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        applyTheme(b.dataset.theme);
+        window.parent.postMessage({ type:'__edit_mode_set_keys', edits:{ theme: b.dataset.theme } }, '*');
+      });
+    });
+
+    applyAccent(TWEAK_DEFAULTS.accent);
+    applyTheme(TWEAK_DEFAULTS.theme);
+
+    window.addEventListener('message', (ev) => {
+      const d = ev.data || {};
+      if (d.type === '__activate_edit_mode') document.getElementById('tweaks').classList.add('active');
+      if (d.type === '__deactivate_edit_mode') document.getElementById('tweaks').classList.remove('active');
+    });
+    window.parent.postMessage({ type:'__edit_mode_available' }, '*');
+  </script>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <script src="components/data.js"></script>
+  <script type="text/babel" src="components/icons.jsx"></script>
+  <script type="text/babel" src="components/popup.jsx"></script>
+  <script type="text/babel" src="components/popup-states.jsx"></script>
+  <script type="text/babel" src="components/paused-states.jsx"></script>
+  <script type="text/babel" src="components/browser.jsx"></script>
+
+  <script type="text/babel">
+    (() => {
+      const product = window.SENSE_DATA.PRODUCTS[0];
+      ReactDOM.createRoot(document.getElementById('browser-root')).render(<BrowserScene product={product}/>);
+      ReactDOM.createRoot(document.getElementById('popup-states-root')).render(<PopupStatesCanvas/>);
+      ReactDOM.createRoot(document.getElementById('paused-states-root')).render(<PausedStatesCanvas/>);
+    })();
+  </script>
+
+</body>
+</html>

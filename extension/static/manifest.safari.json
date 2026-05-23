@@ -1,0 +1,11 @@
+{
+  "background": {
+    "scripts": ["background-document.js"],
+    "preferred_environment": "document"
+  },
+  "browser_specific_settings": {
+    "safari": {
+      "strict_min_version": "17.0"
+    }
+  }
+}

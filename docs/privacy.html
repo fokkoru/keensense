@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy — KeenSense Price Tracker</title>
+  <style>
+    body {
+      font-family: -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 40px 20px;
+      line-height: 1.6;
+      color: #1a1a1a;
+      background: #fff;
+    }
+    h1 { font-size: 1.8em; margin-bottom: 0.2em; }
+    h2 { font-size: 1.3em; margin-top: 2em; border-bottom: 1px solid #eee; padding-bottom: 0.3em; }
+    p, li { font-size: 0.95em; }
+    ul { padding-left: 1.5em; }
+    strong { font-weight: 600; }
+    a { color: #2563eb; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .meta { color: #666; font-size: 0.9em; margin-bottom: 2em; }
+    nav { margin-bottom: 2em; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="index.html">Home</a> &middot;
+    <a href="privacy.html">Privacy</a> &middot;
+    <a href="terms.html">Terms</a> &middot;
+    <a href="https://github.com/fokkoru/keensense">Source</a>
+  </nav>
+  <h1>Privacy Policy</h1>
+  <p class="meta"><strong>Effective date</strong>: 2026-04-14 &middot; <strong>Extension version</strong>: 0.1.0</p>
+
+  <h2>Introduction</h2>
+  <p>KeenSense is a browser extension that tracks product prices across retail websites. It is developed and maintained by fokko as a personal project. This privacy policy explains what data KeenSense accesses, how it is stored, and what network requests it makes.</p>
+  <p>KeenSense is local-first: all data stays on your device. The developer does not operate any servers and does not receive any user data.</p>
+
+  <h2>Limited Use of User Data</h2>
+  <p>KeenSense's use of user data complies with the <a href="https://developer.chrome.com/docs/webstore/program-policies/user-data/">Chrome Web Store User Data Policy</a>, including the <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use/">Limited Use requirements</a>.</p>
+  <p>KeenSense does not collect, transmit, store, sell, or share user data with any third party (apart from the user-initiated, user-keyed OpenAI fallback described below, and the retailer websites the user explicitly asks KeenSense to track). There is no developer-operated server of any kind.</p>
+
+  <h2>What Data We Collect</h2>
+  <p><strong>Stored locally on your device:</strong></p>
+  <ul>
+    <li>Product URLs, names, and images you choose to track</li>
+    <li>Price history (current and historical prices, timestamps)</li>
+    <li>Check logs (extraction method used, success/failure, timing data)</li>
+    <li>Store profiles (domain, detected platform, technical profile)</li>
+    <li>Your extension settings and preferences</li>
+  </ul>
+  <p><strong>Transient data (not persisted):</strong></p>
+  <ul>
+    <li>Page HTML fetched during price re-checks (discarded after extraction)</li>
+    <li>DOM content accessed by the content script on the active tab (used only for price detection)</li>
+  </ul>
+
+  <h2>How Data Is Collected</h2>
+  <ul>
+    <li><strong>Content script</strong>: When you click "Track Price", a content script is injected into the active tab to detect the product price using structured data (JSON-LD, Open Graph, Microdata) or a visual element picker</li>
+    <li><strong>Background HTTP fetches</strong>: During scheduled price re-checks, the extension fetches product pages via HTTP to extract updated prices</li>
+    <li><strong>Background tabs</strong>: For sites that require JavaScript to display prices, KeenSense may briefly open a background (non-active) tab to load the page, extract the price, then close the tab automatically. These tabs may appear in your tab bar for a few seconds and are limited to the URLs of products you have explicitly added</li>
+    <li><strong>User action</strong>: All tracking is initiated explicitly by the user — KeenSense never automatically tracks pages you visit</li>
+  </ul>
+
+  <h2>Local Storage</h2>
+  <p>All data is stored in <code>chrome.storage.local</code> (or the Firefox equivalent). Data never leaves your device through any mechanism controlled by the developer. There is no server, no analytics, no telemetry.</p>
+
+  <h2>Price Re-Checks</h2>
+  <p>KeenSense periodically sends HTTP requests directly from your browser to the retailer websites whose products you are tracking. These are the same sites you already visit. The retailer sees ordinary web request metadata (your IP address, User-Agent string) — the same information they see when you visit their site normally.</p>
+
+  <h2>On-Device AI</h2>
+  <p>KeenSense can optionally use Chrome's built-in AI APIs (Gemini Nano) for price extraction when traditional methods fail. This processing runs entirely on your device. No data is sent to Google or any other service through this feature.</p>
+
+  <h2>External LLM (Optional)</h2>
+  <p>If you choose to configure an OpenAI API key in Settings, KeenSense will send small HTML fragments from product pages to OpenAI's API (<code>api.openai.com</code>) using your key when other extraction methods fail. This feature is:</p>
+  <ul>
+    <li><strong>Off by default</strong> — you must explicitly enable it and provide your own API key</li>
+    <li><strong>User-initiated</strong> — the developer does not receive this data and has no access to your API key</li>
+    <li><strong>Limited in scope</strong> — only small page fragments relevant to price extraction are sent, not full page content</li>
+  </ul>
+  <p>The developer is not responsible for how OpenAI processes data sent via your API key. Refer to OpenAI's privacy policy for details.</p>
+
+  <h2>Third-Party Sharing</h2>
+  <p>The developer does not sell or rent user data, and does not share it with third parties except as described above (the user-initiated, user-keyed OpenAI fallback, and the retailer websites the user explicitly asks KeenSense to track). The developer does not have access to any user data.</p>
+
+  <h2>Data Retention</h2>
+  <p>Your data is stored locally until you take one of these actions:</p>
+  <ul>
+    <li>Remove a tracked product (deletes that product's data)</li>
+    <li>Clear extension storage via browser settings</li>
+    <li>Uninstall the extension (removes all extension data)</li>
+  </ul>
+  <p>There is no remote data to delete because no data is ever transmitted to the developer.</p>
+
+  <h2>User Rights (GDPR)</h2>
+  <p>Because all data is stored locally on your device, you have full control:</p>
+  <ul>
+    <li><strong>Access</strong>: View all your data in the Dashboard (Products, Stores, Logs tabs)</li>
+    <li><strong>Deletion</strong>: Remove individual products, clear check logs, or uninstall the extension</li>
+    <li><strong>Portability</strong>: Your data is in <code>chrome.storage.local</code> and can be exported via browser developer tools</li>
+    <li><strong>Rectification</strong>: Edit tracked products directly in the Dashboard</li>
+  </ul>
+  <p><strong>Legal basis for processing</strong>: Contract performance — you explicitly request price tracking by clicking "Track Price" for each product.</p>
+
+  <h2>Children's Privacy</h2>
+  <p>KeenSense is not directed at children under 13 and does not knowingly collect personal information from children. If you believe a child has provided personal data through this extension, please contact us.</p>
+
+  <h2>California Privacy Rights</h2>
+  <p>KeenSense does not sell personal information. Because all data is stored locally on your device, there is no personal information held by the developer that could be sold, disclosed, or shared with third parties.</p>
+
+  <h2>Security</h2>
+  <p>Your data is stored locally in the browser's extension storage, which is sandboxed and protected by the operating system and browser security model. The developer does not have access to your data. For security concerns, see <a href="https://github.com/fokkoru/keensense/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+
+  <h2>Changes to This Policy</h2>
+  <p>If this policy is updated, the effective date and extension version at the top of this document will be changed. Significant changes will be noted in the extension's release notes.</p>
+
+  <h2>Contact</h2>
+  <p>For privacy-related questions or concerns:<br>Email: fokko@mail.com</p>
+</body>
+</html>

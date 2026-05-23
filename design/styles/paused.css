@@ -1,0 +1,410 @@
+/* ========== PAUSED & RESUME STATES ==========
+   Pause concept: a tracker is suspended — no background checks until resumed.
+   Sources (real domain — product-status.ts):
+     • user_paused          — user explicitly paused
+     • page_not_found       — auto-paused, URL 404'd
+     • stock_discontinued   — auto-paused, listing removed
+   Adjacent statuses we don't want to look paused:
+     • error                — too many failures in a row (red)
+     • degraded             — falling back to weaker extraction (amber)
+
+   Visual language:
+     • paused = ~70% opacity + diagonal hatch + amber tone (warning, not error)
+     • the price + history are LEGIBLE but lose chroma — paused data is stale,
+       so anything that implied liveness (live dot, accent on spark, ms badges)
+       goes flat
+     • a single sticky banner explains WHY and offers Resume in one click
+*/
+
+/* ─── 1. Status pill — reusable atom ──────────────────────────────────── */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 10.5px/1 var(--font-sans);
+  letter-spacing: 0.01em;
+  padding: 3px 7px 3px 6px;
+  border-radius: 999px;
+  background: var(--badge-neutral);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  vertical-align: 2px;
+}
+.status-pill svg { flex-shrink: 0; }
+.status-pill .status-pill-bars {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  height: 9px;
+}
+.status-pill .status-pill-bars i {
+  width: 2px;
+  height: 9px;
+  background: currentColor;
+  border-radius: 1px;
+  display: block;
+}
+
+.status-pill.is-paused {
+  background: var(--hot-bg);
+  color: var(--hot);
+  border-color: var(--hot-border);
+}
+.status-pill.is-paused-page {
+  background: color-mix(in srgb, var(--text-dim) 18%, transparent);
+  color: var(--text-muted);
+  border-color: var(--border-strong);
+}
+.status-pill.is-paused-stock {
+  background: var(--badge-neutral);
+  color: var(--text-muted);
+  border-color: var(--border-strong);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--text-dim);
+}
+.status-pill.is-error {
+  background: var(--hot-bg);
+  color: var(--hot-strong);
+  border-color: var(--hot-border);
+}
+.status-pill.is-degraded {
+  background: var(--hot-bg);
+  color: var(--hot);
+  border-color: var(--hot-border);
+}
+.status-pill.is-active {
+  background: var(--green-bg);
+  color: var(--green);
+  border-color: var(--green-border);
+}
+.status-pill.is-active .status-pill-bars i { animation: status-pulse 1.6s ease-in-out infinite; }
+.status-pill.is-active .status-pill-bars i:nth-child(2) { animation-delay: 0.2s; }
+.status-pill.is-active .status-pill-bars i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes status-pulse {
+  0%, 100% { opacity: 0.45; transform: scaleY(0.55); }
+  50%      { opacity: 1;    transform: scaleY(1); }
+}
+
+/* ─── 2. Pause banner (popup body + dashboard row) ───────────────────── */
+.pause-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--hot-bg);
+  border: 1px solid var(--hot-border);
+  color: var(--hot);
+  font-size: 12px;
+  line-height: 1.35;
+  position: relative;
+  overflow: hidden;
+}
+.pause-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 6px,
+    color-mix(in srgb, var(--hot) 8%, transparent) 6px 8px
+  );
+  pointer-events: none;
+  opacity: 0.6;
+}
+.pause-banner > * { position: relative; }
+.pause-banner-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--hot) 22%, var(--surface));
+  color: var(--hot-strong);
+  flex-shrink: 0;
+}
+[data-theme='dark'] .pause-banner-icon { background: color-mix(in srgb, var(--hot) 28%, transparent); }
+.pause-banner-body { flex: 1; min-width: 0; }
+.pause-banner-title {
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.005em;
+}
+.pause-banner-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.pause-banner-sub .tabular { color: var(--text); }
+.pause-banner-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 11px/1 var(--font-sans);
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  background: var(--accent);
+  color: #062018;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.18) inset;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.pause-banner-action:hover { transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255,255,255,0.18) inset, 0 6px 14px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* Variants by source */
+.pause-banner.src-page {
+  background: color-mix(in srgb, var(--text-dim) 10%, var(--surface-raised));
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+}
+.pause-banner.src-page::before { opacity: 0.35; background-image: repeating-linear-gradient(-45deg, transparent 0 6px, var(--border) 6px 8px); }
+.pause-banner.src-page .pause-banner-icon { background: var(--surface); color: var(--text-muted); }
+.pause-banner.src-stock {
+  background: var(--hot-bg);
+  border-color: var(--hot-border);
+  color: var(--hot-strong);
+}
+.pause-banner.src-stock::before { background-image: repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in srgb, var(--hot-strong) 10%, transparent) 6px 8px); }
+.pause-banner.src-stock .pause-banner-icon { background: color-mix(in srgb, var(--hot-strong) 18%, var(--surface)); color: var(--hot-strong); }
+
+/* ─── 3. Popup .is-paused — full popup tinted ─────────────────────────── */
+.popup.is-paused .pop-mark img,
+.popup.is-paused .identity-thumb,
+.popup.is-paused .pstate-empty-drop-thumb {
+  filter: saturate(0.25) brightness(0.95);
+}
+.popup.is-paused .hero {
+  background: linear-gradient(180deg, var(--surface) 0%, color-mix(in srgb, var(--hot) 4%, var(--surface-raised)) 100%);
+}
+.popup.is-paused .hero::after { display: none; }
+.popup.is-paused .hero-price {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.popup.is-paused .hero-delta,
+.popup.is-paused .hero-was {
+  opacity: 0.55;
+}
+.popup.is-paused .hero-flags .chip-trust { opacity: 0.4; }
+.popup.is-paused .hero-hints { opacity: 0.5; }
+.popup.is-paused .spark-wrap svg path[stroke] { stroke: var(--text-dim) !important; }
+.popup.is-paused .spark-wrap svg path[fill]:not([fill="none"]) { fill: var(--text-dim) !important; opacity: 0.15; }
+.popup.is-paused .spark-range.active { background: var(--badge-neutral); color: var(--text-muted); }
+.popup.is-paused .live-dot {
+  background: var(--hot);
+  box-shadow: none;
+  animation: none;
+}
+.popup.is-paused .pop-foot .live-dot { display: none; }
+.popup.is-paused .icon-btn.active { background: var(--hot-bg); color: var(--hot); }
+
+/* Resume button — slots into .pop-foot in place of the primary action */
+.btn-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 12px/1 var(--font-sans);
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: none;
+  color: #062018;
+  background: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.18) inset, 0 4px 10px color-mix(in srgb, var(--accent) 30%, transparent);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.btn-resume:hover { transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255,255,255,0.18) inset, 0 6px 14px color-mix(in srgb, var(--accent) 40%, transparent); }
+.btn-resume svg { fill: currentColor; }
+
+/* Pause icon-btn in header — toggles into "paused" tone when active */
+.icon-btn.is-pause-active {
+  background: var(--hot-bg);
+  color: var(--hot);
+}
+
+/* ─── 4. Dashboard .prod.is-paused ────────────────────────────────────── */
+.prod.is-paused {
+  background:
+    repeating-linear-gradient(-45deg, transparent 0 8px, color-mix(in srgb, var(--text-dim) 6%, transparent) 8px 10px),
+    var(--surface);
+  border-color: var(--border);
+}
+.prod.is-paused:hover {
+  border-color: var(--border-strong);
+  transform: none;
+}
+.prod.is-paused .prod-thumb {
+  filter: saturate(0.2) brightness(0.95);
+}
+.prod.is-paused .prod-thumb-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: rgba(6, 32, 24, 0.18);
+  pointer-events: none;
+}
+[data-theme='dark'] .prod.is-paused .prod-thumb-wrap::after { background: rgba(0,0,0,0.35); }
+.prod.is-paused .prod-thumb-wrap .prod-paused-glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  z-index: 1;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.4));
+}
+.prod.is-paused .prod-stock-dot { background: var(--hot); }
+.prod.is-paused .prod-title { color: var(--text-muted); }
+.prod.is-paused .prod-price-now { color: var(--text-muted); }
+.prod.is-paused .prod-price-delta { background: var(--badge-neutral); color: var(--text-muted); border: 1px dashed var(--border-strong); }
+.prod.is-paused .prod-price-delta svg { opacity: 0.4; }
+.prod.is-paused .prod-spark { opacity: 0.45; filter: saturate(0); }
+.prod.is-paused .chip-list-inline { opacity: 0.55; }
+.prod.is-paused .prod-submeta { color: var(--text-dim); }
+.prod.is-paused .prod-submeta .stock-text { color: var(--text-dim); }
+
+/* paused reason replaces "Checked Xm ago" */
+.prod-paused-reason {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--hot);
+  font-weight: 500;
+}
+.prod-paused-reason svg { color: var(--hot); }
+
+/* ─── 5. Bulk-pause banner (top of dashboard / popup empty) ────────────── */
+.bulk-pause {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--hot-bg);
+  border: 1px solid var(--hot-border);
+  color: var(--text);
+  font-size: 12.5px;
+  margin-bottom: 12px;
+  position: relative;
+  overflow: hidden;
+}
+.bulk-pause::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(-45deg, transparent 0 7px, color-mix(in srgb, var(--hot) 7%, transparent) 7px 9px);
+  pointer-events: none;
+}
+.bulk-pause > * { position: relative; }
+.bulk-pause-glyph {
+  width: 26px; height: 26px;
+  border-radius: 7px;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--hot) 22%, var(--surface));
+  color: var(--hot-strong);
+  flex-shrink: 0;
+}
+.bulk-pause-text { flex: 1; min-width: 0; }
+.bulk-pause-text strong { font-weight: 600; }
+.bulk-pause-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.bulk-pause-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 11.5px/1 var(--font-sans);
+  padding: 7px 11px;
+  border-radius: 7px;
+  border: none;
+  background: var(--accent);
+  color: #062018;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ─── 6. Paused-states gallery (canvas) ───────────────────────────────── */
+.paused-canvas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-top: 14px;
+}
+@media (max-width: 1100px) { .paused-canvas { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 720px)  { .paused-canvas { grid-template-columns: 1fr; } }
+.paused-cell {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.paused-cell-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 10.5px/1 var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.paused-cell-letter {
+  width: 18px; height: 18px;
+  border-radius: 5px;
+  display: grid; place-items: center;
+  background: var(--hot-bg);
+  color: var(--hot);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+.paused-cell-title {
+  font: 600 14px/1.3 var(--font-sans);
+  color: var(--text);
+  letter-spacing: -0.01em;
+  margin: -4px 0 0;
+}
+.paused-cell-sub {
+  font: 400 11.5px/1.45 var(--font-sans);
+  color: var(--text-muted);
+  margin: -10px 0 0;
+}
+.paused-cell-frame {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 14px;
+  border: 1px dashed var(--border-strong);
+  display: grid;
+  place-items: center;
+}
+.paused-cell-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: 11px/1.45 var(--font-sans);
+  color: var(--text-muted);
+}
+.paused-cell-notes b { color: var(--text); font-weight: 600; }
+
+/* ─── 7. Design-spec dashboard rows ────────────────────────────────────
+   The dashboard .prod rows are also rendered inside this design-spec
+   canvas. dashboard.css collapses them at <=1000px (the popup-spec page
+   sits in a narrower preview iframe), which hides the sparkline column
+   and makes 03·D look broken. Pin the spec rows to the desktop grid. */
+.canvas-paused-states .prod-list { container-type: inline-size; }
+.canvas-paused-states .prod {
+  grid-template-columns: 56px minmax(180px, 1fr) 140px 130px 30px !important;
+}
+.canvas-paused-states .prod-spark { display: flex !important; }
+.canvas-paused-states .prod-more  { display: inline-flex !important; }

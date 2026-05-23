@@ -1,0 +1,743 @@
+/* List detail — add products panel */
+.list-add-panel {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.list-add-panel-title {
+  font-weight: 500;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.list-add-panel-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.list-add-panel-scroll {
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.list-add-product-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px;
+  background: var(--surface-raised);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+.list-add-product-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.list-add-product-title {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-add-product-domain {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============== Lists ============== */
+
+.lists-view {
+  padding-top: 8px;
+}
+
+/* Ambient "All tracked" banner */
+.lists-all-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, var(--accent-bg), transparent 60%), var(--surface);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-lg);
+  margin-bottom: 20px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition:
+    border-color 120ms,
+    background 120ms,
+    transform 120ms;
+}
+.lists-all-banner:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  transform: translateY(-1px);
+}
+.lists-all-banner-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
+  flex-shrink: 0;
+}
+.lists-all-banner-text {
+  flex: 1;
+  min-width: 0;
+}
+.lists-all-banner-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.lists-all-banner-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.lists-all-banner-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+}
+
+/* Card grid */
+.lists-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 1200px) {
+  .lists-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .lists-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.list-card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  font-family: inherit;
+  transition:
+    border-color 150ms,
+    transform 150ms,
+    box-shadow 150ms;
+}
+.list-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+.list-card.is-dragging {
+  opacity: 0.55;
+  cursor: grabbing;
+}
+.list-card:hover .list-card-drag {
+  opacity: 1;
+}
+
+.list-card-drag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: rgba(255, 255, 255, 0.85);
+  border: none;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 120ms ease;
+  z-index: 2;
+  padding: 0;
+}
+.list-card-drag:active {
+  cursor: grabbing;
+}
+
+/* Collage — 2x2 tile preview header */
+.list-card-collage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 2px;
+  height: 96px;
+  background: var(--surface-raised);
+}
+.list-card-tile {
+  background-color: var(--surface-raised);
+  background-size: cover;
+  background-position: center;
+  position: relative;
+}
+.list-card-tile-empty {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    135deg,
+    transparent 45%,
+    var(--border) 45%,
+    var(--border) 55%,
+    transparent 55%
+  );
+  background-size: 10px 10px;
+  opacity: 0.5;
+}
+.list-card-collage-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Card body */
+.list-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 12px;
+}
+
+.list-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.list-card-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+.list-card-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 1;
+}
+.list-card-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+.list-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 0;
+  cursor: text;
+}
+.list-card-rename {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
+  background: var(--input-bg);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  padding: 2px 6px;
+  width: 100%;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+/* Stats row */
+.list-card-stats {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 14px;
+  align-items: end;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+.list-card-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.list-card-stat-label {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.list-card-stat-value {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1;
+}
+.list-card-stat-spark {
+  align-self: end;
+}
+.list-card-stat-spark svg {
+  margin-bottom: -2px;
+  display: block;
+}
+
+/* Footer: biggest drop + activity */
+.list-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  margin-top: 2px;
+}
+.list-card-drop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  min-width: 0;
+}
+.list-card-drop strong {
+  color: var(--green);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.list-card-drop-title {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 110px;
+}
+.list-card-drop-save {
+  color: var(--green);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.list-card-quiet {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-style: italic;
+}
+.list-card-activity {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  flex-shrink: 0;
+}
+
+/* New list card */
+.list-card-new {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 240px;
+  background: transparent;
+  border: 1.5px dashed var(--border-strong);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  padding: 20px;
+  text-align: center;
+  transition:
+    border-color 150ms,
+    background 150ms,
+    color 150ms,
+    transform 150ms;
+}
+.list-card-new:hover {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--text);
+  transform: translateY(-2px);
+}
+.list-card-new-plus {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  transition:
+    background 150ms,
+    color 150ms;
+}
+.list-card-new:hover .list-card-new-plus {
+  background: var(--accent);
+  color: var(--surface);
+}
+.list-card-new-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.list-card-new-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  text-align: center;
+  max-width: 200px;
+  line-height: 1.4;
+}
+
+/* List detail */
+.list-detail {
+  animation: fade-up 220ms ease-out;
+}
+.list-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0 16px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.list-detail-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.list-detail-swatch {
+  width: 10px;
+  height: 10px;
+}
+.list-detail-title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0;
+  color: var(--text);
+  cursor: text;
+}
+.list-detail-title-input {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-bg);
+  min-width: 200px;
+}
+.list-detail-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+}
+.list-detail-head-spacer {
+  flex: 1;
+}
+.list-detail-edit-wrap {
+  position: relative;
+}
+.list-detail-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.prod-menu-item,
+.sort-menu-item,
+.list-card-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.prod-menu-item:hover:not(:disabled),
+.sort-menu-item:hover,
+.list-card-menu-item:hover {
+  background: var(--hover);
+}
+
+.prod-menu-item.danger,
+.list-card-menu-item.danger {
+  color: var(--hot-strong);
+}
+
+.prod-menu-item.danger:hover,
+.list-card-menu-item.danger:hover {
+  background: var(--hot-bg);
+}
+
+/* Color swatch popover (Edit list) */
+.color-swatch-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  padding: 10px;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.color-swatch-row {
+  display: flex;
+  gap: 6px;
+}
+.color-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  transition:
+    transform 120ms,
+    border-color 120ms;
+}
+.color-swatch:hover {
+  transform: scale(1.08);
+}
+.color-swatch--selected {
+  border-color: var(--text);
+}
+.color-swatch-divider {
+  height: 1px;
+  background: var(--border);
+}
+.color-swatch-delete {
+  background: transparent;
+  border: none;
+  color: var(--hot-strong);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  padding: 6px 4px;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.color-swatch-delete:hover {
+  background: var(--hot-bg);
+}
+.color-swatch-delete-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+.color-swatch-delete-prompt {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  flex: 1;
+}
+
+/* Lists toolbar */
+.lists-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.lists-toolbar-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lists-toolbar-count {
+  font-family: var(--font-mono);
+  color: var(--text);
+  font-weight: 600;
+}
+.lists-toolbar-sep {
+  color: var(--text-dim);
+}
+.lists-toolbar-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lists-toolbar-sort select {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+  padding-right: 4px;
+}
+.lists-toolbar-sort-label {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+/* Per-card more button + menu */
+.list-card-more {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition:
+    opacity 120ms,
+    background 120ms,
+    color 120ms;
+  flex-shrink: 0;
+}
+.list-card:hover .list-card-more,
+.list-card-more[aria-expanded='true'] {
+  opacity: 1;
+}
+.list-card-more:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.list-card-menu-wrap {
+  position: relative;
+}
+.list-card-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  z-index: 30;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+}
+.list-card-menu-item {
+  display: inline-flex;
+  gap: 8px;
+  padding: 7px 10px;
+}
+.list-card-menu-confirm {
+  padding: 7px 10px 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.list-card-menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+}
+
+/* Note (card + detail) */
+.list-card-note {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin-top: -4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-detail-note {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin: 0 0 14px;
+  line-height: 1.5;
+  cursor: text;
+}
+.list-detail-note-add {
+  margin: 0 0 14px;
+  font-size: 12px;
+}
+.list-detail-note-input {
+  width: 100%;
+  min-height: 48px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  resize: vertical;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-bg);
+  margin: 0 0 14px;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

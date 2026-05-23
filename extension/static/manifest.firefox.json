@@ -1,0 +1,15 @@
+{
+  "background": {
+    "scripts": ["background-document.js"]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "keensense@keensense.app",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["browsingActivity", "websiteContent"],
+        "optional": []
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Working scraps — debug screenshots, experiments
+scraps/
+
+# Node, just in case anyone adds tooling later
+node_modules/
+*.log
+.env
+.env.local
+
+# Build / cache artifacts
+dist/
+.cache/

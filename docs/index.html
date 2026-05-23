@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KeenSense — Price Tracker</title>
+  <style>
+    body {
+      font-family: -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 40px 20px;
+      line-height: 1.6;
+      color: #1a1a1a;
+      background: #fff;
+    }
+    h1 { font-size: 1.8em; margin-bottom: 0.2em; }
+    h2 { font-size: 1.3em; margin-top: 2em; border-bottom: 1px solid #eee; padding-bottom: 0.3em; }
+    p, li { font-size: 0.95em; }
+    ul { padding-left: 1.5em; }
+    strong { font-weight: 600; }
+    a { color: #2563eb; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .meta { color: #666; font-size: 0.9em; margin-bottom: 2em; }
+    nav { margin-bottom: 2em; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="index.html">Home</a> &middot;
+    <a href="privacy.html">Privacy</a> &middot;
+    <a href="terms.html">Terms</a> &middot;
+    <a href="https://github.com/fokkoru/keensense">Source</a>
+  </nav>
+  <h1>KeenSense — Price Tracker</h1>
+  <p class="meta">Track prices on any website. No account. No developer-operated backend. Local-first.</p>
+
+  <p>KeenSense is a browser extension that tracks product prices on any website, stores price history entirely on your device, and sends you a browser notification when a tracked price drops. No account. No developer-operated backend. No affiliate links.</p>
+
+  <h2>Install</h2>
+  <ul>
+    <li><a href="https://chromewebstore.google.com/">Chrome Web Store</a> (link goes live after review)</li>
+    <li><a href="https://addons.mozilla.org/">Firefox Add-ons</a> (coming soon)</li>
+    <li><a href="https://microsoftedge.microsoft.com/addons/">Edge Add-ons</a> (coming soon)</li>
+  </ul>
+
+  <h2>What it does</h2>
+  <ul>
+    <li>Works on any retailer</li>
+    <li>Price history, price-drop notifications, local-only</li>
+    <li>Open source under GPL-3.0</li>
+  </ul>
+
+  <h2>How it works</h2>
+  <p>KeenSense periodically re-checks the prices of products you have added. To do so, it fetches the retailer page directly from your browser, and for sites that require JavaScript to display prices it may briefly open a background (non-active) tab and close it once the price is extracted. Re-checks only run for product URLs you have explicitly added.</p>
+  <p>All data — tracked products, price history, settings — is stored on your device in <code>chrome.storage.local</code>. There is no KeenSense server, no account, no analytics, and no telemetry.</p>
+  <p><strong>Optional AI fallback:</strong> if traditional extraction methods fail, you can configure your own OpenAI API key in Settings to use AI-powered extraction. This is off by default. When enabled, small page fragments are sent to OpenAI under your own API key — the developer never sees this data and has no access to your key.</p>
+
+  <h2>Links</h2>
+  <ul>
+    <li><a href="https://github.com/fokkoru/keensense">Source code (GPL-3.0)</a></li>
+    <li><a href="https://github.com/fokkoru/keensense/issues">Report an issue</a></li>
+    <li><a href="privacy.html">Privacy policy</a></li>
+    <li><a href="terms.html">Terms of use</a></li>
+  </ul>
+</body>
+</html>

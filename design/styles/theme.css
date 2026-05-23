@@ -1,0 +1,198 @@
+/* Sense — Toxic Mint palette
+   ────────────────────────────────────────────
+   Two semantic colors. That's it.
+     • Mint  = savings, positive delta, "ok"
+     • Hot   = urgency, alert, rise, "do something"
+   Plus a deep navy canvas for dark mode + the logo plaque.
+
+   Anything else (warning, error, low-stock) collapses into hot
+   at varying opacity — there is no separate amber/red/violet.
+*/
+
+:root {
+  /* ─── Brand mint (logo gradient + savings semantic) ─── */
+  --sense-cyan:        #14D1C3;
+  --sense-cyan-strong: #0FB8AC;
+  --sense-mint-hi:     #5EEAD4;
+  --sense-mint-lo:     #00FFA3;
+
+  /* ─── Hot pink (urgency semantic) ─── */
+  --hot:        #FF2E88;
+  --hot-strong: #E01572;
+  --hot-bg:     rgba(255, 46, 136, 0.10);
+  --hot-border: rgba(255, 46, 136, 0.28);
+
+  /* ─── Accent (tweakable — defaults to Toxic Mint core) ─── */
+  --accent:        #14D1C3;
+  --accent-strong: #0FB8AC;
+  --accent-bg:     color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 30%, transparent);
+  --accent-fg:     #FFFFFF;
+
+  /* ─── Light surfaces — slightly mint-tinted neutrals ─── */
+  --bg:              #F5F8F7;
+  --surface:         #FFFFFF;
+  --surface-raised:  #EEF3F2;
+  --surface-overlay: #FFFFFF;
+  --surface-2:       #E7EEEC;
+  --border:          rgba(6, 32, 24, 0.08);
+  --border-strong:   rgba(6, 32, 24, 0.15);
+
+  /* ─── Text ─── */
+  --text:       #062018;
+  --text-muted: #4A5C56;
+  --text-dim:   #8A9894;
+
+  /* ─── Semantic aliases ─── */
+  /* "Green" == mint. Kept as an alias so legacy class names still read naturally. */
+  --green:        #0FB8AC;
+  --green-strong: #14D1C3;
+  --green-bg:     rgba(15, 184, 172, 0.12);
+  --green-border: rgba(15, 184, 172, 0.25);
+
+  /* ─── Utility · list tags ─────────────────────────────
+     Not brand colors — pure category identifiers.
+     User can have 4–8 lists; they need to be visually distinct.
+     Two reuse the brand pair, two are utility hues.            */
+  --tag-mint:   #14D1C3;
+  --tag-hot:    #FF2E88;
+  --tag-gold:   #F5C518;
+  --tag-violet: #9B6BFF;
+
+  /* ─── Misc surfaces ─── */
+  --hover:         rgba(6, 32, 24, 0.04);
+  --input-bg:      #FFFFFF;
+  --badge-neutral: rgba(6, 32, 24, 0.06);
+  --code-bg:       rgba(6, 32, 24, 0.04);
+
+  /* ─── Shadows ─── */
+  --shadow-sm:    0 1px 2px rgba(6, 32, 24, 0.06);
+  --shadow-md:    0 4px 14px rgba(6, 32, 24, 0.07);
+  --shadow-lg:    0 20px 60px rgba(6, 32, 24, 0.14);
+  --shadow-popup: 0 12px 40px rgba(6, 32, 24, 0.18), 0 2px 8px rgba(6, 32, 24, 0.08);
+
+  /* ─── Type ─────────────────────────────────
+     Sans  · Inter        — body, headings, labels
+     Mono  · Geist Mono   — prices, deltas, hex, tokens, tabular data only
+     Label convention: sentence-case, no tracking, no uppercase.
+     ALL-CAPS + letter-spacing is no longer used (decision 2026).      */
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* ─── Radius ─── */
+  --radius-sm: 6px;
+  --radius:    8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+}
+
+[data-theme='dark'] {
+  /* Deep navy — Toxic Mint canvas */
+  --bg:              #060B1F;
+  --surface:         #0E1530;
+  --surface-raised:  #151E3C;
+  --surface-overlay: #1A2446;
+  --surface-2:       #1F2A4D;
+  --border:          rgba(94, 234, 212, 0.09);
+  --border-strong:   rgba(94, 234, 212, 0.18);
+
+  --text:       #E8FBF5;
+  --text-muted: #8FA3AD;
+  --text-dim:   #5A6C79;
+
+  /* In dark, the accent shifts up to mint-hi for legibility on navy. */
+  --accent:        #5EEAD4;
+  --accent-strong: #14D1C3;
+  --accent-bg:     color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 32%, transparent);
+  --accent-fg:     #062018;
+
+  --sense-cyan:        #5EEAD4;
+  --sense-cyan-strong: #14D1C3;
+
+  --hot:        #FF2E88;
+  --hot-strong: #FF1F7A;
+  --hot-bg:     rgba(255, 46, 136, 0.14);
+  --hot-border: rgba(255, 46, 136, 0.32);
+
+  --green:        #5EEAD4;
+  --green-strong: #14D1C3;
+  --green-bg:     rgba(94, 234, 212, 0.12);
+  --green-border: rgba(94, 234, 212, 0.28);
+
+  /* Tag hues lift slightly in dark for legibility on navy */
+  --tag-mint:   #5EEAD4;
+  --tag-hot:    #FF5BA0;
+  --tag-gold:   #FFD84A;
+  --tag-violet: #B79BFF;
+
+  --hover:         rgba(255, 255, 255, 0.05);
+  --input-bg:      rgba(15, 17, 21, 0.8);
+  --badge-neutral: rgba(30, 41, 59, 0.5);
+  --code-bg:       rgba(0, 0, 0, 0.3);
+
+  --shadow-sm:    0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md:    0 4px 14px rgba(0, 0, 0, 0.3);
+  --shadow-lg:    0 20px 60px rgba(0, 0, 0, 0.5);
+  --shadow-popup: 0 16px 50px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv11', 'ss01', 'ss03';
+}
+
+body { min-height: 100vh; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Focus */
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-dim); background-clip: content-box; border: 2px solid transparent; }
+
+/* Utility */
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+@keyframes spin { 100% { transform: rotate(360deg); } }
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent); }
+  80%,100% { box-shadow: 0 0 0 10px transparent; }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200px 0; }
+  100% { background-position: calc(200px + 100%) 0; }
+}

@@ -1,0 +1,259 @@
+/* Page layout — the full design canvas */
+
+.stage {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 48px 32px 80px;
+}
+
+/* ===== Template header (shared between Dashboard + Popup) ===== */
+.tpl-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.tpl-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-right: 16px;
+  border-right: 1px solid var(--border);
+  height: 28px;
+}
+.tpl-header-mark { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; flex-shrink: 0; }
+.tpl-header-mark img,
+.tpl-header-mark svg { width: 22px; height: 22px; display: block; }
+.tpl-header-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.tpl-header-sep { color: var(--text-dim); font-weight: 300; }
+.tpl-header-sub { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+.tpl-header-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tpl-header-tabs::-webkit-scrollbar { display: none; }
+.tpl-header-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* Standalone variant — lives at stage level (outer page header). */
+.tpl-header--standalone {
+  position: static;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 20px;
+  margin-bottom: 28px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.tpl-header-tagline {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono, 'Geist Mono', ui-monospace, monospace);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.tpl-header-tagline-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tpl-scope-kicker {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  border: 1px solid var(--accent-border);
+  font-family: var(--font-sans);
+}
+[data-theme='dark'] .tpl-scope-kicker { color: var(--accent); }
+.tpl-scope-dot { color: var(--text-dim); }
+
+.llm-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm, 6px);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent) 10%, transparent));
+  color: var(--accent-strong);
+  letter-spacing: 0.4px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  line-height: 1.4;
+}
+[data-theme='dark'] .llm-badge { color: var(--accent); }
+
+/* Ghost button — shared between Popup + Dashboard */
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+.btn-ghost:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
+}
+
+/* Section label above each frame */
+.frame-label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.frame-label-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+}
+.frame-label-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.frame-label-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ------- Canvas row: popup + browser ------- */
+.canvas-popup-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
+  margin-bottom: 72px;
+}
+
+/* Dashboard frame occupies own block */
+.canvas-dashboard {
+  margin-bottom: 56px;
+}
+
+/* ------- Tweaks panel ------- */
+.tweaks-panel {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  width: 260px;
+  background: var(--surface-overlay);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  box-shadow: var(--shadow-lg);
+  z-index: 9999;
+  display: none;
+  font-family: var(--font-sans);
+  backdrop-filter: blur(12px);
+}
+.tweaks-panel.active { display: block; animation: fade-up 200ms ease-out; }
+.tweaks-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.tweaks-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.tweaks-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.tweaks-row + .tweaks-row { border-top: 1px solid var(--border); }
+.tweaks-label { color: var(--text); font-weight: 500; }
+.tweaks-swatches {
+  display: flex;
+  gap: 6px;
+}
+.tweaks-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 120ms ease, border-color 120ms ease;
+}
+.tweaks-swatch:hover { transform: scale(1.1); }
+.tweaks-swatch.active {
+  border-color: var(--text);
+  transform: scale(1.1);
+}
+
+/* Theme segmented control */
+.seg {
+  display: inline-flex;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+}
+.seg-btn {
+  background: transparent;
+  border: none;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 6px;
+  font-weight: 500;
+}
+.seg-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}

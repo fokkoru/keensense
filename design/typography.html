@@ -1,0 +1,1525 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<title>keensense · Typography polish</title>
+<link rel="icon" href="assets/icon128.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=DM+Mono:wght@400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles/theme.css"/>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<style>
+  :root {
+    /* Live candidate — swappable via Tweaks. Drives ALL .mono usages on the page
+       except the labelled comparison columns, which use scoped overrides. */
+    --mono-candidate: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --kicker-style: mono;  /* mono | sans */
+  }
+
+  /* Each candidate column gets a scoped font-family. */
+  .ff-jb  { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .ff-geist { font-family: 'Geist Mono', ui-monospace, monospace; }
+  .ff-ibm { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .ff-dm  { font-family: 'DM Mono', ui-monospace, monospace; }
+  .ff-space { font-family: 'Space Mono', ui-monospace, monospace; }
+
+  body {
+    padding: 56px 56px 200px;
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 64px;
+  }
+
+  /* ═══ Head ═══ */
+  .head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 32px;
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+  }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: var(--mono-candidate);
+    font-size: 11px; font-weight: 500;
+    color: var(--text-muted); letter-spacing: 0.12em; text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  [data-kicker-style="sans"] .kicker {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    letter-spacing: 0.18em;
+  }
+  .kicker::before { content: ''; width: 28px; height: 1px; background: var(--border-strong); }
+  .kicker .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+  }
+  h1 {
+    font-size: 56px; font-weight: 800; letter-spacing: -0.035em;
+    line-height: 0.95; margin: 0 0 14px;
+  }
+  h1 em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--sense-mint-hi) 0%, var(--sense-cyan) 55%, var(--sense-mint-lo) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lede {
+    font-size: 16px; color: var(--text-muted); max-width: 720px;
+    line-height: 1.55; margin: 0;
+    text-wrap: pretty;
+  }
+  .lede b { color: var(--text); font-weight: 600; }
+
+  .head-status {
+    display: flex; flex-direction: column; gap: 4px;
+    font-family: var(--mono-candidate);
+    font-size: 11px; color: var(--text-dim);
+    letter-spacing: 0.06em; text-align: right;
+  }
+  .head-status b { color: var(--text); font-weight: 600; }
+  .head-status .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 8px; border-radius: 999px;
+    background: var(--green-bg); color: var(--green-strong);
+    border: 1px solid var(--green-border);
+    font-weight: 600; font-size: 11px;
+    align-self: flex-end; margin-bottom: 4px;
+  }
+  .head-status .pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--green-strong); }
+
+  /* ═══ Section labels ═══ */
+  .sec-label {
+    display: flex; align-items: baseline; gap: 14px;
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+  }
+  .sec-num {
+    font-family: var(--mono-candidate);
+    font-size: 11px; color: var(--text-dim); letter-spacing: 0.14em;
+  }
+  [data-kicker-style="sans"] .sec-num {
+    font-family: var(--font-sans); font-weight: 600;
+    letter-spacing: 0.18em; text-transform: uppercase;
+  }
+  .sec-title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .sec-desc { font-size: 13px; color: var(--text-muted); }
+
+  /* ═══ Card ═══ */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+  .card-tag {
+    font-family: var(--mono-candidate);
+    font-size: 10px; color: var(--text-dim);
+    letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .card-foot {
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-raised);
+    font-size: 12.5px; color: var(--text-muted);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .card-foot b { color: var(--text); font-weight: 600; }
+  .card-foot code {
+    font-family: var(--mono-candidate);
+    font-size: 11.5px;
+    background: var(--code-bg); padding: 1px 6px; border-radius: 4px;
+    color: var(--text);
+  }
+
+  /* ─── 01. THE PROBLEM ─── */
+  .problem-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 0;
+  }
+  @media (max-width: 1000px) { .problem-grid { grid-template-columns: 1fr; } }
+
+  .problem-stage {
+    padding: 36px 40px;
+    background: var(--surface-raised);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 20px;
+    position: relative;
+  }
+  @media (max-width: 1000px) { .problem-stage { border-right: none; border-bottom: 1px solid var(--border); } }
+  .problem-stage::after {
+    content: 'CURRENT'; position: absolute;
+    top: 14px; right: 14px;
+    font-family: var(--mono-candidate);
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.18em;
+    color: var(--hot-strong);
+    background: var(--hot-bg);
+    border: 1px solid var(--hot-border);
+    padding: 3px 8px; border-radius: 999px;
+  }
+
+  .problem-line {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text);
+    line-height: 1.2;
+    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  }
+  .problem-line .annot {
+    font-family: var(--font-sans);
+    font-size: 11.5px; color: var(--hot-strong); font-weight: 500;
+    background: var(--hot-bg);
+    border: 1px solid var(--hot-border);
+    padding: 1px 7px; border-radius: 999px;
+    font-style: italic;
+    align-self: center;
+  }
+  .problem-line.lg { font-size: 32px; font-weight: 700; letter-spacing: -0.025em; }
+  .problem-line.md { font-size: 16px; font-weight: 500; }
+  .problem-line.sm { font-size: 12px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+
+  .problem-prose {
+    padding: 36px 40px;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .problem-prose h3 {
+    font-size: 18px; font-weight: 700; letter-spacing: -0.015em;
+    margin: 0;
+  }
+  .problem-prose p {
+    font-size: 13.5px; line-height: 1.6;
+    color: var(--text-muted);
+    margin: 0;
+    text-wrap: pretty;
+  }
+  .problem-prose p b { color: var(--text); font-weight: 600; }
+  .problem-list {
+    list-style: none; padding: 0; margin: 0;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .problem-list li {
+    display: grid;
+    grid-template-columns: 22px 1fr;
+    gap: 10px;
+    font-size: 13px; line-height: 1.55;
+    color: var(--text);
+  }
+  .problem-list li::before {
+    content: '✕'; color: var(--hot-strong);
+    background: var(--hot-bg);
+    border: 1px solid var(--hot-border);
+    border-radius: 5px;
+    width: 18px; height: 18px;
+    display: grid; place-items: center;
+    font-size: 10px; font-weight: 700;
+    margin-top: 2px;
+  }
+
+  /* ─── 02. CANDIDATES — side-by-side grid ─── */
+  .cands {
+    display: grid;
+    grid-template-columns: 140px repeat(5, 1fr);
+  }
+  @media (max-width: 1100px) {
+    .cands { grid-template-columns: 100px repeat(5, 1fr); }
+  }
+  .cands-cell {
+    padding: 14px 16px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; justify-content: center;
+    min-height: 56px;
+  }
+  .cands-cell:nth-child(6n) { border-right: none; }
+  .cands-row-last .cands-cell { border-bottom: none; }
+
+  .cands-cell.head {
+    padding: 14px 16px;
+    background: var(--surface-raised);
+    gap: 4px;
+  }
+  .cands-cell.head.curr { background: var(--hot-bg); }
+  .cands-cell.head.pick { background: var(--accent-bg); }
+  .cands-name {
+    font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .cands-name small {
+    display: block;
+    font-family: var(--mono-candidate);
+    font-size: 9.5px; font-weight: 500;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+  .cands-cell.head.curr .cands-name small { color: var(--hot-strong); }
+  .cands-cell.head.pick .cands-name small { color: var(--accent-strong); }
+
+  .cands-row-label {
+    font-family: var(--font-sans);
+    font-size: 10.5px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--text-dim);
+    background: var(--surface-raised);
+    padding: 14px 16px;
+    display: flex; align-items: center;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .cands-row-last .cands-row-label { border-bottom: none; }
+
+  /* Sample sizes per row */
+  .smp-price { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .smp-delta { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .smp-delta.up { color: var(--hot-strong); }
+  .smp-delta.dn { color: var(--green-strong); }
+  .smp-hex { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+  .smp-kicker {
+    font-size: 11px; font-weight: 500;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .smp-stat { font-size: 11.5px; color: var(--text-muted); }
+  .smp-code { font-size: 11px; color: var(--text); }
+  .smp-charset { font-size: 13px; line-height: 1.4; color: var(--text); }
+  .smp-num { font-size: 12px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+
+  /* ─── 03. IN-CONTEXT cards ─── */
+  .ctx-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 1300px) { .ctx-grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 800px) { .ctx-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .ctx {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .ctx.curr  { border-color: var(--hot-border); }
+  .ctx.pick  { border-color: var(--accent-border); box-shadow: 0 0 0 1px var(--accent-border), 0 6px 24px -8px color-mix(in srgb, var(--accent) 28%, transparent); }
+  .ctx-tag {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  }
+  .ctx-tag-name { font-size: 12px; font-weight: 700; letter-spacing: -0.005em; }
+  .ctx-tag-meta {
+    font-family: var(--mono-candidate);
+    font-size: 9.5px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .ctx.curr .ctx-tag-meta { color: var(--hot-strong); }
+  .ctx.pick .ctx-tag-meta { color: var(--accent-strong); }
+
+  /* Inner: price card */
+  .ctx-price {
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 12px;
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-raised) 100%);
+    flex: 1;
+  }
+  .ctx-price-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .ctx-price-now {
+    font-size: 28px; font-weight: 700; letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums; line-height: 1;
+  }
+  .ctx-price-delta {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 11.5px; font-weight: 700;
+    padding: 2px 7px; border-radius: 999px;
+    background: var(--green-bg); color: var(--green-strong);
+    border: 1px solid var(--green-border);
+    font-variant-numeric: tabular-nums;
+  }
+  .ctx-price-was {
+    font-size: 12px; color: var(--text-muted); text-decoration: line-through;
+    font-variant-numeric: tabular-nums;
+  }
+  .ctx-price-kicker {
+    font-size: 10.5px; font-weight: 500;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: -4px;
+  }
+  .ctx-price-meta {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: var(--text-muted);
+    border-top: 1px dashed var(--border-strong);
+    padding-top: 10px;
+  }
+  .ctx-price-meta b { color: var(--text); font-weight: 600; }
+
+  /* ─── 04. Kicker treatments ─── */
+  .kk-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+  }
+  @media (max-width: 1000px) { .kk-grid { grid-template-columns: 1fr; } }
+  .kk-cell {
+    padding: 28px 28px 24px;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 16px;
+    min-height: 280px;
+    position: relative;
+  }
+  .kk-cell:last-child { border-right: none; }
+  @media (max-width: 1000px) { .kk-cell { border-right: none; border-bottom: 1px solid var(--border); } .kk-cell:last-child { border-bottom: none; } }
+
+  .kk-tag {
+    position: absolute; top: 12px; right: 12px;
+    font-family: var(--mono-candidate);
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.16em;
+    color: var(--text-dim);
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    padding: 2px 7px; border-radius: 999px;
+    text-transform: uppercase;
+  }
+  .kk-cell.pick .kk-tag {
+    color: var(--accent-strong);
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+  }
+  .kk-name { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+  .kk-name small {
+    display: block;
+    font-family: var(--font-sans); font-weight: 500;
+    font-size: 12px; color: var(--text-muted);
+    margin-top: 2px;
+    letter-spacing: 0;
+  }
+  .kk-demo {
+    padding: 16px 18px;
+    background: var(--surface-raised);
+    border-radius: 10px;
+    display: flex; flex-direction: column; gap: 10px;
+    margin-top: auto;
+  }
+  .kk-demo-kicker {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+  .kk-demo-kicker::before { content: ''; width: 22px; height: 1px; background: var(--border-strong); }
+  .kk-demo-kicker .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .kk-demo-h {
+    font-size: 22px; font-weight: 800; letter-spacing: -0.025em;
+    line-height: 1; margin: 0;
+  }
+  .kk-demo-h em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--sense-mint-hi), var(--sense-cyan), var(--sense-mint-lo));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .kk-rationale {
+    font-size: 12.5px; line-height: 1.5;
+    color: var(--text-muted);
+    text-wrap: pretty;
+  }
+  .kk-rationale b { color: var(--text); font-weight: 600; }
+
+  /* Style A: mono (current default) */
+  .kk-A .kk-demo-kicker { font-family: 'JetBrains Mono', monospace; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
+  /* Style B: sans tracked-out — Inter, uppercase, wider letterspacing */
+  .kk-B .kk-demo-kicker { font-family: var(--font-sans); font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; }
+  /* Style C: sans + italic + slash, editorial — no caps */
+  .kk-C .kk-demo-kicker { font-family: var(--font-sans); font-weight: 500; font-style: italic; letter-spacing: 0; text-transform: none; font-size: 12.5px; color: var(--text); }
+  .kk-C .kk-demo-kicker::before { display: none; }
+  .kk-C .kk-demo-kicker .dot { display: none; }
+  .kk-C .kk-demo-kicker .slash { color: var(--accent-strong); font-weight: 700; font-style: normal; margin-right: 4px; }
+
+  /* ─── 05. Live preview ─── */
+  .live-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    gap: 0;
+  }
+  @media (max-width: 1100px) { .live-grid { grid-template-columns: 1fr; } }
+  .live-cell {
+    padding: 28px;
+    border-right: 1px solid var(--border);
+    background: var(--surface-raised);
+    display: flex; flex-direction: column; gap: 18px;
+    min-height: 360px;
+  }
+  .live-cell:last-child { border-right: none; }
+  @media (max-width: 1100px) { .live-cell { border-right: none; border-bottom: 1px solid var(--border); } .live-cell:last-child { border-bottom: none; } }
+
+  .live-cell h4 {
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--text-dim);
+    margin: 0 0 -6px;
+    font-family: var(--mono-candidate);
+  }
+  [data-kicker-style="sans"] .live-cell h4 { font-family: var(--font-sans); letter-spacing: 0.18em; }
+
+  /* Live popup mock */
+  .live-popup {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: var(--shadow-popup);
+    overflow: hidden;
+  }
+  .live-popup-hd {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 13px;
+    border-bottom: 1px solid var(--border);
+  }
+  .live-popup-mark {
+    width: 24px; height: 24px; border-radius: 7px;
+    background: #060B1F;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .live-popup-mark svg { width: 16px; height: 16px; }
+  .live-popup-name { font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em; }
+  .live-popup-sub { font-size: 10.5px; color: var(--text-muted); margin-top: 1px; font-family: var(--mono-candidate); }
+  .live-popup-body { padding: 12px 13px; display: flex; flex-direction: column; gap: 10px; }
+  .live-popup-hero {
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-raised) 100%);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .live-popup-hero-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .live-popup-now { font-family: var(--mono-candidate); font-size: 26px; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .live-popup-delta {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 11px; font-weight: 700;
+    padding: 2px 7px; border-radius: 999px;
+    background: var(--green-bg); color: var(--green-strong);
+    border: 1px solid var(--green-border);
+    font-variant-numeric: tabular-nums;
+    font-family: var(--mono-candidate);
+  }
+  .live-popup-was {
+    font-size: 11px; color: var(--text-muted); text-decoration: line-through;
+    font-variant-numeric: tabular-nums;
+    font-family: var(--mono-candidate);
+  }
+  .live-popup-flags { display: flex; gap: 5px; margin-top: 8px; }
+  .live-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; font-weight: 600;
+    padding: 2px 6px; border-radius: 5px;
+  }
+  .live-chip.in { background: var(--green-bg); color: var(--green-strong); }
+  .live-chip.in::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--green-strong); }
+  .live-chip.neutral { background: var(--badge-neutral); color: var(--text-muted); font-weight: 500; }
+
+  /* Live dashboard row */
+  .live-dash {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .live-dash-hd {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .live-dash-tabs { display: flex; gap: 14px; font-family: var(--mono-candidate); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+  [data-kicker-style="sans"] .live-dash-tabs { font-family: var(--font-sans); font-weight: 600; letter-spacing: 0.14em; }
+  .live-dash-tab { color: var(--text-dim); padding-bottom: 4px; }
+  .live-dash-tab.active { color: var(--sense-cyan-strong); border-bottom: 1px solid var(--sense-cyan); }
+  .live-dash-count { font-family: var(--mono-candidate); font-size: 10.5px; color: var(--text-dim); }
+  .live-dash-row {
+    display: grid;
+    grid-template-columns: 8px 1fr auto auto 56px;
+    align-items: center; gap: 12px;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .live-dash-row:last-child { border-bottom: none; }
+  .live-dash-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sense-cyan); justify-self: center; }
+  .live-dash-name { font-weight: 600; font-size: 12px; letter-spacing: -0.005em; }
+  .live-dash-name small { display: block; color: var(--text-muted); font-weight: 400; font-size: 10px; margin-top: 2px; font-family: var(--mono-candidate); }
+  .live-dash-price { font-family: var(--mono-candidate); font-weight: 700; font-size: 12px; }
+  .live-dash-delta { font-family: var(--mono-candidate); font-size: 10.5px; font-weight: 700; }
+  .live-dash-delta.down { color: var(--green-strong); }
+  .live-dash-delta.up { color: var(--hot-strong); }
+  .live-dash-spark { width: 56px; height: 18px; }
+
+  /* Live token table */
+  .live-tokens {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .live-token-row {
+    display: grid;
+    grid-template-columns: 90px 1fr auto;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono-candidate);
+    font-size: 11.5px;
+    gap: 12px;
+  }
+  .live-token-row:last-child { border-bottom: none; }
+  .live-token-name { color: var(--text); font-weight: 500; }
+  .live-token-val { color: var(--text-muted); }
+  .live-token-hex { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* ─── 06. Recommendation ─── */
+  .reco {
+    background: linear-gradient(135deg, var(--surface) 0%, var(--surface-raised) 100%);
+    border: 1px solid var(--accent-border);
+    border-radius: 18px;
+    padding: 36px 40px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 36px;
+    position: relative;
+    overflow: hidden;
+  }
+  @media (max-width: 1000px) { .reco { grid-template-columns: 1fr; padding: 28px; } }
+  .reco::after {
+    content: '';
+    position: absolute; top: -40%; right: -10%;
+    width: 360px; height: 360px;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%);
+    pointer-events: none;
+  }
+  .reco-lhs { position: relative; }
+  .reco-rhs { position: relative; display: flex; flex-direction: column; gap: 12px; }
+  .reco-kicker {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono-candidate);
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--accent-strong);
+    margin-bottom: 16px;
+  }
+  [data-kicker-style="sans"] .reco-kicker { font-family: var(--font-sans); letter-spacing: 0.22em; }
+  .reco-kicker .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  .reco-h {
+    font-size: 36px; font-weight: 800; letter-spacing: -0.03em;
+    line-height: 1; margin: 0 0 14px;
+  }
+  .reco-h em {
+    font-style: normal; font-family: 'Geist Mono', monospace;
+    font-weight: 600; letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--sense-mint-hi), var(--sense-cyan), var(--sense-mint-lo));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .reco-p {
+    font-size: 14px; line-height: 1.6; color: var(--text-muted);
+    margin: 0; max-width: 460px; text-wrap: pretty;
+  }
+  .reco-p b { color: var(--text); font-weight: 600; }
+  .reco-p + .reco-p { margin-top: 10px; }
+
+  .reco-pick {
+    padding: 16px 18px;
+    background: var(--surface);
+    border: 1px solid var(--accent-border);
+    border-radius: 12px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .reco-pick.alt { border-color: var(--border-strong); background: var(--surface-overlay); }
+  .reco-pick-tag {
+    font-family: var(--mono-candidate);
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--accent-strong);
+  }
+  .reco-pick.alt .reco-pick-tag { color: var(--text-dim); }
+  .reco-pick-name { font-size: 18px; font-weight: 700; letter-spacing: -0.015em; }
+  .reco-pick-name b { font-family: 'Geist Mono', monospace; font-weight: 600; letter-spacing: -0.01em; }
+  .reco-pick.alt .reco-pick-name b { font-family: 'IBM Plex Mono', monospace; }
+  .reco-pick-why { font-size: 12.5px; line-height: 1.55; color: var(--text-muted); margin: 4px 0 0; text-wrap: pretty; }
+  .reco-pick-why em { font-style: normal; color: var(--text); font-weight: 600; }
+
+  /* Mini footer */
+  .foot {
+    padding: 22px 28px;
+    background: #060B1F;
+    border-radius: 16px;
+    color: #E8FBF5;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 20px;
+    align-items: center;
+  }
+  .foot-label {
+    font-family: var(--mono-candidate);
+    font-size: 10px; color: var(--sense-mint-hi);
+    letter-spacing: 0.14em; text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .foot-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 4px; }
+  .foot-sub { font-size: 12.5px; color: rgba(232, 251, 245, 0.65); line-height: 1.55; }
+  .foot-back {
+    font-family: var(--mono-candidate); font-size: 11px;
+    padding: 8px 14px; border-radius: 8px;
+    background: rgba(94, 234, 212, 0.10);
+    border: 1px solid rgba(94, 234, 212, 0.28);
+    color: var(--sense-mint-hi);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .foot-back:hover { background: rgba(94, 234, 212, 0.18); }
+
+  /* ═══════════════════════════════════════════════════════
+     KICKER TREATMENT SYSTEM
+     ─────────────────────────────────────────────────────────
+     Every "small label" on the page reads through this override
+     block. Pick a treatment in the Tweaks panel:
+       mono-caps  — DM/Geist Mono · UPPERCASE · letter-spaced (default, "typewriter")
+       sans-caps  — Inter · UPPERCASE · tracked (less typewriter, still formal)
+       sentence   — Inter · Sentence case · no tracking (modern, quiet)  ← new pick
+       italic     — Inter · italic · sentence case (editorial)
+
+     "data" elements (prices, hex, code, tabular numbers) stay mono
+     in every treatment — those are NOT labels.
+     ═════════════════════════════════════════════════════════ */
+
+  :root {
+    --kicker-ff: var(--mono-candidate);
+    --kicker-tt: uppercase;
+    --kicker-ls: 0.14em;
+    --kicker-fw: 500;
+    --kicker-fs: normal;
+  }
+  [data-kicker-style="sans-caps"] {
+    --kicker-ff: var(--font-sans);
+    --kicker-tt: uppercase;
+    --kicker-ls: 0.20em;
+    --kicker-fw: 600;
+    --kicker-fs: normal;
+  }
+  [data-kicker-style="sentence"] {
+    --kicker-ff: var(--font-sans);
+    --kicker-tt: none;
+    --kicker-ls: 0;
+    --kicker-fw: 500;
+    --kicker-fs: normal;
+  }
+  [data-kicker-style="italic"] {
+    --kicker-ff: var(--font-sans);
+    --kicker-tt: none;
+    --kicker-ls: 0;
+    --kicker-fw: 500;
+    --kicker-fs: italic;
+  }
+
+  /* Apply the cascade to every label-class on the page. */
+  .kicker,
+  .head-status .pill,
+  .sec-num,
+  .card-tag,
+  .cands-row-label,
+  .cands-name small,
+  .smp-kicker,
+  .kk-tag,
+  .live-cell h4,
+  .live-dash-tabs,
+  .ctx-tag-meta,
+  .ctx-price-kicker,
+  .reco-kicker,
+  .reco-pick-tag,
+  .foot-label,
+  .problem-line.sm,
+  .problem-stage::after {
+    font-family: var(--kicker-ff) !important;
+    text-transform: var(--kicker-tt) !important;
+    letter-spacing: var(--kicker-ls) !important;
+    font-weight: var(--kicker-fw) !important;
+    font-style: var(--kicker-fs) !important;
+  }
+
+  /* Sentence + italic modes: bump up label size slightly so it doesn't
+     read as a typo when caps + tracking aren't doing the visual work. */
+  [data-kicker-style="sentence"] .kicker,
+  [data-kicker-style="italic"]   .kicker,
+  [data-kicker-style="sentence"] .reco-kicker,
+  [data-kicker-style="italic"]   .reco-kicker {
+    font-size: 13px !important;
+    color: var(--text-muted) !important;
+  }
+  [data-kicker-style="sentence"] .sec-num,
+  [data-kicker-style="italic"]   .sec-num {
+    font-family: var(--mono-candidate) !important;  /* number stays mono */
+    font-size: 13px !important;
+    color: var(--accent-strong) !important;
+    font-weight: 500 !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  [data-kicker-style="sentence"] .sec-title,
+  [data-kicker-style="italic"]   .sec-title { font-weight: 700; }
+  [data-kicker-style="sentence"] .sec-label,
+  [data-kicker-style="italic"]   .sec-label {
+    gap: 10px;
+  }
+  [data-kicker-style="sentence"] .sec-num::after,
+  [data-kicker-style="italic"]   .sec-num::after {
+    content: ' —';
+    color: var(--text-dim);
+    font-weight: 400;
+  }
+
+  /* Card tag + small labels: sentence mode dims them rather than shouting */
+  [data-kicker-style="sentence"] .card-tag,
+  [data-kicker-style="sentence"] .ctx-tag-meta,
+  [data-kicker-style="sentence"] .cands-name small,
+  [data-kicker-style="sentence"] .kk-tag,
+  [data-kicker-style="sentence"] .foot-label,
+  [data-kicker-style="sentence"] .reco-pick-tag,
+  [data-kicker-style="italic"]   .card-tag,
+  [data-kicker-style="italic"]   .ctx-tag-meta,
+  [data-kicker-style="italic"]   .cands-name small,
+  [data-kicker-style="italic"]   .kk-tag,
+  [data-kicker-style="italic"]   .foot-label,
+  [data-kicker-style="italic"]   .reco-pick-tag {
+    font-size: 11.5px !important;
+    color: var(--text-muted) !important;
+  }
+
+  /* Pills + status: keep them as pills but uncrush them in sentence mode */
+  [data-kicker-style="sentence"] .head-status .pill,
+  [data-kicker-style="italic"]   .head-status .pill,
+  [data-kicker-style="sentence"] .problem-stage::after,
+  [data-kicker-style="italic"]   .problem-stage::after {
+    font-size: 10.5px !important;
+  }
+
+  /* live-dash-tabs: in sentence mode, no tracking */
+  [data-kicker-style="sentence"] .live-dash-tabs,
+  [data-kicker-style="italic"]   .live-dash-tabs {
+    font-size: 12px !important;
+    gap: 16px;
+  }
+
+  /* live-cell h4 — drop the em-dash prefix in sentence mode, lean lighter */
+  [data-kicker-style="sentence"] .live-cell h4,
+  [data-kicker-style="italic"]   .live-cell h4 {
+    font-size: 12.5px !important;
+    color: var(--text-muted) !important;
+  }
+
+  /* Italic-specific tuning — gentle slant, keep at body color */
+  [data-kicker-style="italic"] .kicker,
+  [data-kicker-style="italic"] .reco-kicker {
+    color: var(--text) !important;
+  }
+
+  /* ═══════════════════════════════════════════════════════
+     ALL-CAPS EXPLORATION SECTION (replaces "kk-grid" content)
+     ═════════════════════════════════════════════════════════ */
+  .caps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+  }
+  @media (max-width: 1100px) { .caps { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .caps { grid-template-columns: 1fr; } }
+  .caps-cell {
+    padding: 28px 24px 24px;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 18px;
+    position: relative;
+    min-height: 320px;
+  }
+  .caps-cell:last-child { border-right: none; }
+  @media (max-width: 1100px) {
+    .caps-cell:nth-child(2n) { border-right: none; }
+    .caps-cell:nth-child(-n+2) { border-bottom: 1px solid var(--border); }
+  }
+  @media (max-width: 600px) {
+    .caps-cell { border-right: none; border-bottom: 1px solid var(--border); }
+    .caps-cell:last-child { border-bottom: none; }
+  }
+  .caps-cell.pick { background: linear-gradient(180deg, var(--accent-bg), transparent 70%); }
+  .caps-cell.curr::before {
+    content: 'current';
+    position: absolute; top: 14px; right: 14px;
+    font: 700 9.5px/1 'Geist Mono', monospace;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--hot-strong);
+    background: var(--hot-bg);
+    border: 1px solid var(--hot-border);
+    padding: 3px 8px; border-radius: 999px;
+  }
+  .caps-cell.pick::before {
+    content: 'pick';
+    position: absolute; top: 14px; right: 14px;
+    font: 700 9.5px/1 'Geist Mono', monospace;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--accent-strong);
+    background: var(--surface);
+    border: 1px solid var(--accent-border);
+    padding: 3px 8px; border-radius: 999px;
+  }
+  .caps-name {
+    font-size: 14px; font-weight: 700; letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .caps-name small {
+    display: block;
+    font-family: var(--font-sans); font-weight: 500;
+    font-size: 11.5px; color: var(--text-muted);
+    margin-top: 3px;
+    letter-spacing: 0;
+  }
+  /* The sample is a real section-header rendering — same structure
+     as the page section labels, but the inner classes are scoped to
+     this card so they don't conflict with the live page theme. */
+  .caps-sample {
+    background: var(--surface-raised);
+    border-radius: 10px;
+    padding: 22px 20px 20px;
+    display: flex; flex-direction: column; gap: 14px;
+    margin-top: auto;
+  }
+  .caps-eyebrow { display: flex; align-items: baseline; gap: 10px; }
+  .caps-eyebrow .num,
+  .caps-eyebrow .lbl {
+    font-size: 11px;
+    line-height: 1;
+  }
+  .caps-h {
+    font-size: 19px; font-weight: 700; letter-spacing: -0.02em;
+    line-height: 1.15; margin: 0;
+    color: var(--text);
+  }
+  .caps-desc {
+    font-size: 12.5px; line-height: 1.5;
+    color: var(--text-muted);
+    text-wrap: pretty;
+  }
+  .caps-desc b { color: var(--text); font-weight: 600; }
+
+  /* Per-treatment styling for the sample */
+  .caps-cell.t-mono-caps .caps-eyebrow .num,
+  .caps-cell.t-mono-caps .caps-eyebrow .lbl {
+    font-family: var(--mono-candidate);
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .caps-cell.t-sans-caps .caps-eyebrow .num,
+  .caps-cell.t-sans-caps .caps-eyebrow .lbl {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    letter-spacing: 0.20em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .caps-cell.t-sentence .caps-eyebrow .num {
+    font-family: var(--mono-candidate);
+    color: var(--accent-strong);
+    font-weight: 500;
+  }
+  .caps-cell.t-sentence .caps-eyebrow .num::after {
+    content: ' —';
+    color: var(--text-dim);
+  }
+  .caps-cell.t-sentence .caps-eyebrow .lbl {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    color: var(--text-muted);
+    font-size: 13px;
+    text-transform: none;
+  }
+  .caps-cell.t-italic .caps-eyebrow .num {
+    font-family: var(--mono-candidate);
+    color: var(--accent-strong);
+    font-weight: 500;
+  }
+  .caps-cell.t-italic .caps-eyebrow .num::after {
+    content: ' —';
+    color: var(--text-dim);
+  }
+  .caps-cell.t-italic .caps-eyebrow .lbl {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-style: italic;
+    color: var(--text);
+    font-size: 13px;
+    text-transform: none;
+  }
+</style>
+</head>
+<body>
+
+<svg style="display:none">
+  <defs>
+    <linearGradient id="mint-grad" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%"  stop-color="#5EEAD4"/>
+      <stop offset="55%" stop-color="#14D1C3"/>
+      <stop offset="100%" stop-color="#00FFA3"/>
+    </linearGradient>
+  </defs>
+  <symbol id="mark" viewBox="0 0 128 128">
+    <path d="M 34 38 C 34 26, 48 22, 60 22 L 82 22 C 96 22, 100 30, 96 38 C 92 46, 82 48, 70 50 L 58 52 C 40 56, 28 68, 28 82 C 28 98, 42 108, 60 108 L 96 108"
+          fill="none" stroke="url(#mint-grad)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="96" cy="30" r="9" fill="#fff"/>
+    <circle cx="32" cy="98" r="9" fill="#fff"/>
+  </symbol>
+</svg>
+
+<main class="page">
+
+  <!-- ═══ Head ═══ -->
+  <header class="head">
+    <div>
+      <div class="kicker"><span class="dot"></span>decision record · 03 · typography</div>
+      <h1>Ship <em>Geist&nbsp;Mono</em>.<br/>Drop the <em>all-caps</em>.</h1>
+      <p class="lede">Decided. <b>One:</b> JetBrains Mono read as a code editor — engineered, IDE-y. <b>Two:</b> every label was set in tracked-out small caps — military stencil, terminal log. Sense is a price-watcher; it should feel <b>keen, quiet, numeric</b> — not formal. The decision below replaces both. This page is frozen for context; the Tweaks panel still works if you want to explore side-by-side.</p>
+    </div>
+    <div class="head-status">
+      <span class="pill">decided · 2026</span>
+      <span><b>Geist Mono</b> · mono token</span>
+      <span><b>Sentence-case</b> · label convention</span>
+      <span>frozen decision record</span>
+    </div>
+  </header>
+
+  <!-- ═══ 01. The problem ═══ -->
+  <section>
+    <div class="sec-label">
+      <span class="sec-num">01</span>
+      <span class="sec-title">Why JetBrains Mono feels off</span>
+      <span class="sec-desc">It's a developer's working font. Sense isn't a tool — it's a watcher.</span>
+    </div>
+
+    <div class="card">
+      <div class="problem-grid">
+        <div class="problem-stage">
+          <div class="problem-line lg">
+            $279.00
+            <span class="annot">slabby zero, mechanical ledger</span>
+          </div>
+          <div class="problem-line md">
+            ↓ 22% · 90d · #14D1C3
+            <span class="annot">letters &amp; numbers wrestle for room</span>
+          </div>
+          <div class="problem-line sm">
+            — savings · 7 drops · in&nbsp;stock
+            <span class="annot">kicker reads like terminal output</span>
+          </div>
+          <div class="problem-line" style="font-size: 12px; color: var(--text-muted);">
+            <span>styles/theme.css</span>
+            <span class="annot">fine for code — but this isn't code</span>
+          </div>
+        </div>
+        <div class="problem-prose">
+          <h3>The vibe is wrong, not the kerning.</h3>
+          <p>JetBrains Mono is a beautiful screen face — for <b>writing software</b>. Ligatures for <code style="font-family:'JetBrains Mono', monospace;background:var(--code-bg);padding:1px 5px;border-radius:3px;font-size:11.5px;">!=</code>, slashed zeros, a generous x-height tuned for ten-hour IDE shifts. None of that is what Sense is doing.</p>
+          <p>Sense surfaces a <b>price</b>, a <b>delta</b>, a <b>store name</b>. The right mono should feel like a <b>quiet ledger</b> — tabular, calm, just confident enough to carry the number. Not a code window.</p>
+          <ul class="problem-list">
+            <li>Reads as <b>developer tool</b>, not consumer product</li>
+            <li>x-height too tall — fights with Inter at the same size</li>
+            <li>Counters too narrow — prices look squeezed at large sizes</li>
+            <li>Personality is "engineer" — Sense's voice is "watcher"</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 02. Candidates — side by side ═══ -->
+  <section>
+    <div class="sec-label">
+      <span class="sec-num">02</span>
+      <span class="sec-title">Five candidates · every role, lined up</span>
+      <span class="sec-desc">Same characters in five fonts. Eye picks the winner.</span>
+    </div>
+
+    <div class="card">
+      <div class="cands">
+        <!-- Header row -->
+        <div class="cands-row-label">role</div>
+        <div class="cands-cell head curr">
+          <div class="cands-name">JetBrains Mono<small>current · jb</small></div>
+        </div>
+        <div class="cands-cell head pick">
+          <div class="cands-name">Geist Mono<small>pick · geist</small></div>
+        </div>
+        <div class="cands-cell head">
+          <div class="cands-name">IBM Plex Mono<small>alt · ibm</small></div>
+        </div>
+        <div class="cands-cell head">
+          <div class="cands-name">DM Mono<small>character · dm</small></div>
+        </div>
+        <div class="cands-cell head">
+          <div class="cands-name">Space Mono<small>wildcard · space</small></div>
+        </div>
+
+        <!-- Price -->
+        <div class="cands-row-label">price · hero</div>
+        <div class="cands-cell"><span class="smp-price ff-jb">$279</span></div>
+        <div class="cands-cell"><span class="smp-price ff-geist">$279</span></div>
+        <div class="cands-cell"><span class="smp-price ff-ibm">$279</span></div>
+        <div class="cands-cell"><span class="smp-price ff-dm">$279</span></div>
+        <div class="cands-cell"><span class="smp-price ff-space">$279</span></div>
+
+        <!-- Delta -->
+        <div class="cands-row-label">delta</div>
+        <div class="cands-cell"><span class="smp-delta dn ff-jb">↓ 22%</span></div>
+        <div class="cands-cell"><span class="smp-delta dn ff-geist">↓ 22%</span></div>
+        <div class="cands-cell"><span class="smp-delta dn ff-ibm">↓ 22%</span></div>
+        <div class="cands-cell"><span class="smp-delta dn ff-dm">↓ 22%</span></div>
+        <div class="cands-cell"><span class="smp-delta dn ff-space">↓ 22%</span></div>
+
+        <!-- Hex -->
+        <div class="cands-row-label">hex</div>
+        <div class="cands-cell"><span class="smp-hex ff-jb">#14D1C3</span></div>
+        <div class="cands-cell"><span class="smp-hex ff-geist">#14D1C3</span></div>
+        <div class="cands-cell"><span class="smp-hex ff-ibm">#14D1C3</span></div>
+        <div class="cands-cell"><span class="smp-hex ff-dm">#14D1C3</span></div>
+        <div class="cands-cell"><span class="smp-hex ff-space">#14D1C3</span></div>
+
+        <!-- Kicker -->
+        <div class="cands-row-label">kicker</div>
+        <div class="cands-cell"><span class="smp-kicker ff-jb">— savings · 7 drops</span></div>
+        <div class="cands-cell"><span class="smp-kicker ff-geist">— savings · 7 drops</span></div>
+        <div class="cands-cell"><span class="smp-kicker ff-ibm">— savings · 7 drops</span></div>
+        <div class="cands-cell"><span class="smp-kicker ff-dm">— savings · 7 drops</span></div>
+        <div class="cands-cell"><span class="smp-kicker ff-space">— savings · 7 drops</span></div>
+
+        <!-- Subtext / meta -->
+        <div class="cands-row-label">meta</div>
+        <div class="cands-cell"><span class="smp-stat ff-jb">48 tracked · 7 drops</span></div>
+        <div class="cands-cell"><span class="smp-stat ff-geist">48 tracked · 7 drops</span></div>
+        <div class="cands-cell"><span class="smp-stat ff-ibm">48 tracked · 7 drops</span></div>
+        <div class="cands-cell"><span class="smp-stat ff-dm">48 tracked · 7 drops</span></div>
+        <div class="cands-cell"><span class="smp-stat ff-space">48 tracked · 7 drops</span></div>
+
+        <!-- Code -->
+        <div class="cands-row-label">code</div>
+        <div class="cands-cell"><span class="smp-code ff-jb">styles/theme.css</span></div>
+        <div class="cands-cell"><span class="smp-code ff-geist">styles/theme.css</span></div>
+        <div class="cands-cell"><span class="smp-code ff-ibm">styles/theme.css</span></div>
+        <div class="cands-cell"><span class="smp-code ff-dm">styles/theme.css</span></div>
+        <div class="cands-cell"><span class="smp-code ff-space">styles/theme.css</span></div>
+
+        <!-- Tabular numbers -->
+        <div class="cands-row-label">tabular</div>
+        <div class="cands-cell"><span class="smp-num ff-jb">0123456789</span></div>
+        <div class="cands-cell"><span class="smp-num ff-geist">0123456789</span></div>
+        <div class="cands-cell"><span class="smp-num ff-ibm">0123456789</span></div>
+        <div class="cands-cell"><span class="smp-num ff-dm">0123456789</span></div>
+        <div class="cands-cell"><span class="smp-num ff-space">0123456789</span></div>
+
+        <!-- Charset -->
+        <div class="cands-row-label cands-row-last">charset</div>
+        <div class="cands-cell cands-row-last"><span class="smp-charset ff-jb">Aa Gg Qq @ &amp; $ %</span></div>
+        <div class="cands-cell cands-row-last"><span class="smp-charset ff-geist">Aa Gg Qq @ &amp; $ %</span></div>
+        <div class="cands-cell cands-row-last"><span class="smp-charset ff-ibm">Aa Gg Qq @ &amp; $ %</span></div>
+        <div class="cands-cell cands-row-last"><span class="smp-charset ff-dm">Aa Gg Qq @ &amp; $ %</span></div>
+        <div class="cands-cell cands-row-last"><span class="smp-charset ff-space">Aa Gg Qq @ &amp; $ %</span></div>
+      </div>
+      <div class="card-foot">
+        Every candidate is on <b>Google Fonts</b> — no licensing, no self-hosting, single <code>&lt;link&gt;</code>. Swap is a one-line edit in <code>theme.css</code>.
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 03. In context · price card in every font ═══ -->
+  <section>
+    <div class="sec-label">
+      <span class="sec-num">03</span>
+      <span class="sec-title">The hero price card · five times</span>
+      <span class="sec-desc">The most-seen surface. This is what the user looks at when the popup opens.</span>
+    </div>
+
+    <div class="ctx-grid">
+      <div class="ctx curr">
+        <div class="ctx-tag"><span class="ctx-tag-name">JetBrains Mono</span><span class="ctx-tag-meta">current</span></div>
+        <div class="ctx-price ff-jb">
+          <div class="ctx-price-kicker">— sony · WH-1000XM5</div>
+          <div class="ctx-price-row">
+            <span class="ctx-price-now">$279</span>
+            <span class="ctx-price-delta">↓ 22%</span>
+            <span class="ctx-price-was">$357</span>
+          </div>
+          <div class="ctx-price-meta">
+            <span>3 of 4 stores · <b>lowest</b> · 90d</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ctx pick">
+        <div class="ctx-tag"><span class="ctx-tag-name">Geist Mono</span><span class="ctx-tag-meta">pick</span></div>
+        <div class="ctx-price ff-geist">
+          <div class="ctx-price-kicker">— sony · WH-1000XM5</div>
+          <div class="ctx-price-row">
+            <span class="ctx-price-now">$279</span>
+            <span class="ctx-price-delta">↓ 22%</span>
+            <span class="ctx-price-was">$357</span>
+          </div>
+          <div class="ctx-price-meta">
+            <span>3 of 4 stores · <b>lowest</b> · 90d</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ctx">
+        <div class="ctx-tag"><span class="ctx-tag-name">IBM Plex Mono</span><span class="ctx-tag-meta">alt</span></div>
+        <div class="ctx-price ff-ibm">
+          <div class="ctx-price-kicker">— sony · WH-1000XM5</div>
+          <div class="ctx-price-row">
+            <span class="ctx-price-now">$279</span>
+            <span class="ctx-price-delta">↓ 22%</span>
+            <span class="ctx-price-was">$357</span>
+          </div>
+          <div class="ctx-price-meta">
+            <span>3 of 4 stores · <b>lowest</b> · 90d</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ctx">
+        <div class="ctx-tag"><span class="ctx-tag-name">DM Mono</span><span class="ctx-tag-meta">character</span></div>
+        <div class="ctx-price ff-dm">
+          <div class="ctx-price-kicker">— sony · WH-1000XM5</div>
+          <div class="ctx-price-row">
+            <span class="ctx-price-now">$279</span>
+            <span class="ctx-price-delta">↓ 22%</span>
+            <span class="ctx-price-was">$357</span>
+          </div>
+          <div class="ctx-price-meta">
+            <span>3 of 4 stores · <b>lowest</b> · 90d</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ctx">
+        <div class="ctx-tag"><span class="ctx-tag-name">Space Mono</span><span class="ctx-tag-meta">wildcard</span></div>
+        <div class="ctx-price ff-space">
+          <div class="ctx-price-kicker">— sony · WH-1000XM5</div>
+          <div class="ctx-price-row">
+            <span class="ctx-price-now">$279</span>
+            <span class="ctx-price-delta">↓ 22%</span>
+            <span class="ctx-price-was">$357</span>
+          </div>
+          <div class="ctx-price-meta">
+            <span>3 of 4 stores · <b>lowest</b> · 90d</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 04. The all-caps question ═══ -->
+  <section>
+    <div class="sec-label">
+      <span class="sec-num">04</span>
+      <span class="sec-title">The all-caps problem · a deeper issue</span>
+      <span class="sec-desc">It's not just the mono font — it's the typewriter cadence of every label.</span>
+    </div>
+
+    <div class="card">
+      <div style="padding: 28px 32px 8px; max-width: 760px; display: flex; flex-direction: column; gap: 12px;">
+        <p style="font-size: 15px; line-height: 1.6; color: var(--text); margin: 0; text-wrap: pretty;">
+          Every label on the page reads like <b style="font-family: var(--mono-candidate); letter-spacing: 0.08em; text-transform: uppercase; font-size: 13px;">— SECTION · 03</b> — small, all-caps, letter-spaced, mono. That pattern is everywhere in design systems, and it carries baggage: <b>military stencil, engineering blueprint, IDE chrome, typewriter</b>. None of those are <em style="font-style: normal; font-weight: 600;">keen</em>.
+        </p>
+        <p style="font-size: 14px; line-height: 1.6; color: var(--text-muted); margin: 0; text-wrap: pretty;">
+          Modern editorial and product surfaces (Linear, Vercel, Substack, Stripe) have largely <b style="color: var(--text); font-weight: 600;">dropped all-caps kickers</b> in favor of sentence-case labels with a leading mono number. Same hierarchy, less shouting. Here are the four treatments side by side — pick one in <span style="font-family: var(--mono-candidate); font-size: 13px; background: var(--code-bg); padding: 1px 6px; border-radius: 4px;">Tweaks · kicker</span> and the whole page changes.
+        </p>
+      </div>
+
+      <div class="caps" style="margin-top: 14px; border-top: 1px solid var(--border);">
+
+        <div class="caps-cell t-mono-caps curr">
+          <div class="caps-name">Mono · caps<small>typewriter · what we have today</small></div>
+          <p class="caps-desc">Letter-spaced, uppercase, monospace. <b>Reads as terminal output.</b> Tracks the page hard toward "developer tool" — every label feels like a system log entry.</p>
+          <div class="caps-sample">
+            <div class="caps-eyebrow">
+              <span class="num">03</span>
+              <span class="lbl">— THE HERO PRICE CARD</span>
+            </div>
+            <h3 class="caps-h">The hero price card · five times</h3>
+          </div>
+        </div>
+
+        <div class="caps-cell t-sans-caps">
+          <div class="caps-name">Sans · caps<small>still capitalized, but in body font</small></div>
+          <p class="caps-desc">Same airy rhythm, but built from Inter so it <b>belongs</b> to the body type. Quieter than mono caps, but still has the "label me" formality. <b>Better than current, not the win.</b></p>
+          <div class="caps-sample">
+            <div class="caps-eyebrow">
+              <span class="num">03</span>
+              <span class="lbl">— THE HERO PRICE CARD</span>
+            </div>
+            <h3 class="caps-h">The hero price card · five times</h3>
+          </div>
+        </div>
+
+        <div class="caps-cell t-sentence pick">
+          <div class="caps-name">Sentence · sans<small>just a sentence with a leading number</small></div>
+          <p class="caps-desc"><b>Drop the caps entirely.</b> Mono number stays — it's still doing the indexing work. Label becomes a normal sentence-cased phrase in Inter. The whole page exhales. Linear, Vercel, Stripe all read like this now.</p>
+          <div class="caps-sample">
+            <div class="caps-eyebrow">
+              <span class="num">03</span>
+              <span class="lbl">The hero price card</span>
+            </div>
+            <h3 class="caps-h">The hero price card · five times</h3>
+          </div>
+        </div>
+
+        <div class="caps-cell t-italic">
+          <div class="caps-name">Italic · sentence<small>editorial · soft</small></div>
+          <p class="caps-desc">Same as sentence, but the label runs in italic. Reads like a <b>magazine kicker</b>. Lovely on the landing page; might be too soft for the popup chrome. Worth keeping as an alt for marketing surfaces.</p>
+          <div class="caps-sample">
+            <div class="caps-eyebrow">
+              <span class="num">03</span>
+              <span class="lbl">The hero price card</span>
+            </div>
+            <h3 class="caps-h">The hero price card · five times</h3>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="card-foot">
+        Pick a treatment in the Tweaks panel. <b>Every label on this page</b> — the section numbers, the kicker above the H1, the card tags, the popup subtitle, the dashboard tabs, the recommendation pill, the <code>CURRENT</code> badge on the problem stage — all of them respond. Mono stays for <b>data only</b>: prices, deltas, hex, code, tabular numbers.
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 05. Live preview · all surfaces ═══ -->
+  <section>
+    <div class="sec-label">
+      <span class="sec-num">05</span>
+      <span class="sec-title">Live preview · whatever you picked, applied</span>
+      <span class="sec-desc">Everything below uses the current Tweaks selection. Change and watch all three update.</span>
+    </div>
+
+    <div class="card">
+      <div class="live-grid">
+        <div class="live-cell">
+          <h4>— popup</h4>
+          <div class="live-popup">
+            <div class="live-popup-hd">
+              <div class="live-popup-mark"><svg viewBox="0 0 128 128"><use href="#mark"/></svg></div>
+              <div>
+                <div class="live-popup-name">Sense</div>
+                <div class="live-popup-sub">48 tracked · 7 drops</div>
+              </div>
+            </div>
+            <div class="live-popup-body">
+              <div class="live-popup-hero">
+                <div class="live-popup-hero-row">
+                  <span class="live-popup-now">$279</span>
+                  <span class="live-popup-delta">↓ 22%</span>
+                  <span class="live-popup-was">$357</span>
+                </div>
+                <div class="live-popup-flags">
+                  <span class="live-chip in">In stock</span>
+                  <span class="live-chip neutral">Lowest · 90d</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="live-cell">
+          <h4>— dashboard row</h4>
+          <div class="live-dash">
+            <div class="live-dash-hd">
+              <div class="live-dash-tabs">
+                <span class="live-dash-tab active">Products</span>
+                <span class="live-dash-tab">Stores</span>
+                <span class="live-dash-tab">Lists</span>
+              </div>
+              <span class="live-dash-count">48 tracked</span>
+            </div>
+            <div class="live-dash-row">
+              <div class="live-dash-dot"></div>
+              <div class="live-dash-name">Sony WH-1000XM5<small>bazaar · bestbuy · +1</small></div>
+              <div class="live-dash-price">$279</div>
+              <div class="live-dash-delta down">−22%</div>
+              <svg class="live-dash-spark" viewBox="0 0 56 18" preserveAspectRatio="none">
+                <polyline points="0,5 8,7 16,6 24,9 32,10 40,13 48,15 56,16" fill="none" stroke="#14D1C3" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="live-dash-row">
+              <div class="live-dash-dot"></div>
+              <div class="live-dash-name">Kindle Paperwhite<small>bazaar only</small></div>
+              <div class="live-dash-price">$149</div>
+              <div class="live-dash-delta down">−7%</div>
+              <svg class="live-dash-spark" viewBox="0 0 56 18" preserveAspectRatio="none">
+                <polyline points="0,8 8,8 16,9 24,9 32,10 40,11 48,12 56,13" fill="none" stroke="#14D1C3" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="live-dash-row">
+              <div class="live-dash-dot"></div>
+              <div class="live-dash-name">iPad Air M2<small>apple · bazaar</small></div>
+              <div class="live-dash-price">$599</div>
+              <div class="live-dash-delta up">+4%</div>
+              <svg class="live-dash-spark" viewBox="0 0 56 18" preserveAspectRatio="none">
+                <polyline points="0,12 8,11 16,10 24,8 32,7 40,5 48,4 56,3" fill="none" stroke="#FF2E88" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="live-cell">
+          <h4>— tokens · theme.css</h4>
+          <div class="live-tokens">
+            <div class="live-token-row">
+              <span class="live-token-name">--sense-cyan</span>
+              <span class="live-token-val">brand</span>
+              <span class="live-token-hex">#14D1C3</span>
+            </div>
+            <div class="live-token-row">
+              <span class="live-token-name">--sense-mint-hi</span>
+              <span class="live-token-val">light</span>
+              <span class="live-token-hex">#5EEAD4</span>
+            </div>
+            <div class="live-token-row">
+              <span class="live-token-name">--hot</span>
+              <span class="live-token-val">urgency</span>
+              <span class="live-token-hex">#FF2E88</span>
+            </div>
+            <div class="live-token-row">
+              <span class="live-token-name">--bg</span>
+              <span class="live-token-val">canvas</span>
+              <span class="live-token-hex">#F5F8F7</span>
+            </div>
+            <div class="live-token-row">
+              <span class="live-token-name">--text</span>
+              <span class="live-token-val">copy</span>
+              <span class="live-token-hex">#062018</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 06. Recommendation ═══ -->
+  <section>
+    <div class="reco">
+      <div class="reco-lhs">
+        <div class="reco-kicker"><span class="dot"></span>— recommendation</div>
+        <h2 class="reco-h">Ship <em>Geist&nbsp;Mono</em><br/>+ sentence kickers.</h2>
+        <p class="reco-p"><b>Two changes, one polish.</b> Replace JetBrains Mono with <b>Geist Mono</b> in <code style="font-family:'Geist Mono',monospace;background:var(--code-bg);padding:1px 5px;border-radius:3px;font-size:12.5px;">--font-mono</code>, and <b>drop all-caps from every label</b> — replace with mono-numbered sentence-case eyebrows.</p>
+        <p class="reco-p">Mono earns its place where it should — <b>prices, deltas, hex, code, tabular data</b>. Labels stop sounding like military stencil. The page reads <b>quieter, keener, less coder</b> — closer to the brand voice. <em style="font-style: normal; color: var(--text); font-weight: 600;">Linear, Vercel, Stripe</em> all migrated this direction in 2023–24; the pattern is now the default for premium product surfaces.</p>
+      </div>
+      <div class="reco-rhs">
+        <div class="reco-pick">
+          <span class="reco-pick-tag">— primary · mono</span>
+          <span class="reco-pick-name"><b>Geist Mono</b> · Vercel, OFL</span>
+          <p class="reco-pick-why">Modern, neutral, drawn for product UI — not for IDEs. Numbers are <em>generous</em> (the $279 doesn't squeeze), counters open, weights pair cleanly with Inter. The current default in Linear / Vercel / Resend.</p>
+        </div>
+        <div class="reco-pick">
+          <span class="reco-pick-tag">— primary · labels</span>
+          <span class="reco-pick-name">Sentence-case · <b>Inter 500</b></span>
+          <p class="reco-pick-why">Mono number stays (it does the indexing work), but the descriptive label runs as a normal sentence in Inter. No tracking, no uppercase, dimmed color. <em>Quiet</em>, not shouting.</p>
+        </div>
+        <div class="reco-pick alt">
+          <span class="reco-pick-tag">— if Geist feels cold</span>
+          <span class="reco-pick-name">Warmer alt: <b>IBM Plex Mono</b></span>
+          <p class="reco-pick-why">Humanist, slightly slabbed, more <em>character</em> per glyph. Best if we want Sense to feel a touch warmer, older, more "ledger". Or stick with <b style="font-family:'DM Mono',monospace;font-weight:500;">DM Mono</b> if you like the slab — both ship under OFL via Google Fonts.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Foot ═══ -->
+  <footer class="foot">
+    <div>
+      <div class="foot-label">— next</div>
+      <div class="foot-title">If you approve, the patch is two lines.</div>
+      <div class="foot-sub">Update <code style="font-family:var(--mono-candidate);background:rgba(94, 234, 212, 0.10);padding:1px 6px;border-radius:4px;color:var(--sense-mint-hi);">--font-mono</code> in <code style="font-family:var(--mono-candidate);background:rgba(94, 234, 212, 0.10);padding:1px 6px;border-radius:4px;color:var(--sense-mint-hi);">styles/theme.css</code> + swap the kicker class. Popup, dashboard and landing all read from that one token — they'll all update.</div>
+    </div>
+    <a class="foot-back" href="design-system.html">← design-system.html</a>
+  </footer>
+
+</main>
+
+<div id="tweaks-root"></div>
+
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel">
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "mono": "Geist Mono",
+  "kicker": "sentence",
+  "dark": false
+}/*EDITMODE-END*/;
+
+const MONO_FONTS = {
+  'JetBrains Mono': "'JetBrains Mono', ui-monospace, monospace",
+  'Geist Mono':     "'Geist Mono', ui-monospace, monospace",
+  'IBM Plex Mono':  "'IBM Plex Mono', ui-monospace, monospace",
+  'DM Mono':        "'DM Mono', ui-monospace, monospace",
+  'Space Mono':     "'Space Mono', ui-monospace, monospace",
+};
+
+function App() {
+  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+
+  React.useEffect(() => {
+    document.documentElement.style.setProperty('--mono-candidate', MONO_FONTS[t.mono] || MONO_FONTS['Geist Mono']);
+    document.documentElement.setAttribute('data-kicker-style', t.kicker);
+    document.documentElement.setAttribute('data-theme', t.dark ? 'dark' : 'light');
+  }, [t.mono, t.kicker, t.dark]);
+
+  return (
+    <TweaksPanel title="Typography">
+      <TweakSection label="Mono font" />
+      <TweakSelect
+        label="Family"
+        value={t.mono}
+        options={['JetBrains Mono','Geist Mono','IBM Plex Mono','DM Mono','Space Mono']}
+        onChange={(v) => setTweak('mono', v)}
+      />
+      <TweakSection label="Label treatment" />
+      <TweakSelect
+        label="Kickers"
+        value={t.kicker}
+        options={['mono-caps','sans-caps','sentence','italic']}
+        onChange={(v) => setTweak('kicker', v)}
+      />
+      <TweakSection label="Theme" />
+      <TweakToggle
+        label="Dark"
+        value={t.dark}
+        onChange={(v) => setTweak('dark', v)}
+      />
+    </TweaksPanel>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('tweaks-root')).render(<App />);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,931 @@
+/* ============================================================
+   SCREENSHOTS — Chrome Web Store (1280×800 marketing tiles)
+   ============================================================ */
+
+.ss-gallery {
+  min-height: 100vh;
+  background: #0a0d18;
+  color: #e8fbf5;
+  font-family: 'Inter', system-ui, sans-serif;
+  padding: 32px 24px 80px;
+}
+
+/* ---- Top header ---- */
+.ss-gallery-head {
+  max-width: 1280px;
+  margin: 0 auto 40px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.ss-gallery-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ss-gallery-brand img { border-radius: 8px; }
+.ss-gallery-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+.ss-gallery-sub {
+  font-size: 13px;
+  color: #8fa3ad;
+  margin-top: 2px;
+}
+.ss-gallery-sub kbd {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: #fff;
+}
+.ss-gallery-link {
+  background: none;
+  border: none;
+  color: #5EEAD4;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ss-gallery-nav {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ss-gallery-nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 8px;
+  color: #cfe0d9;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 150ms ease;
+}
+.ss-gallery-nav-item:hover {
+  background: rgba(94,234,212,0.10);
+  border-color: rgba(94,234,212,0.25);
+  color: #5EEAD4;
+}
+.ss-gallery-nav-num {
+  font-family: 'Geist Mono', monospace;
+  font-size: 10px;
+  color: #5a6c79;
+}
+
+/* ---- Grid of tiles ---- */
+.ss-gallery-grid {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  align-items: center;
+}
+.ss-tile {
+  width: 1280px;
+}
+.ss-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px 12px;
+  font-size: 12px;
+}
+.ss-tile-num {
+  font-family: 'Geist Mono', monospace;
+  font-size: 11px;
+  color: #5a6c79;
+  letter-spacing: 0.08em;
+}
+.ss-tile-label {
+  color: #fff;
+  font-weight: 600;
+}
+.ss-tile-theme {
+  font-family: 'Geist Mono', monospace;
+  font-size: 10px;
+  color: #5a6c79;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 4px;
+}
+.ss-tile-dl {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  background: rgba(94,234,212,0.12);
+  border: 1px solid rgba(94,234,212,0.30);
+  color: #5EEAD4;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+.ss-tile-dl:hover {
+  background: rgba(94,234,212,0.20);
+  border-color: rgba(94,234,212,0.50);
+}
+.ss-tile-canvas {
+  width: 1280px;
+  height: 800px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 30px 80px rgba(0,0,0,0.5), 0 4px 16px rgba(0,0,0,0.3);
+  position: relative;
+}
+
+/* Single-shot mode (?#shot-N) — no gallery chrome */
+.ss-gallery-single {
+  padding: 0;
+  background: #060B1F;
+  margin: 0;
+  min-height: 0;
+}
+.ss-gallery-single .ss-gallery-grid {
+  max-width: none;
+  gap: 0;
+  align-items: flex-start;
+  margin: 0;
+}
+.ss-gallery-single .ss-tile { width: 1280px; }
+.ss-gallery-single .ss-tile-canvas {
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+}
+.ss-gallery-floating {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: rgba(10, 13, 24, 0.92);
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 999px;
+  backdrop-filter: blur(12px);
+  z-index: 1000;
+}
+.ss-gallery-pill {
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cfe0d9;
+  text-decoration: none;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+}
+.ss-gallery-pill:hover { background: rgba(255,255,255,0.06); }
+.ss-gallery-pill.active { background: rgba(94,234,212,0.18); color: #5EEAD4; }
+.ss-gallery-pill-cta { background: #14D1C3; color: #062018; }
+.ss-gallery-pill-cta:hover { background: #5EEAD4; }
+
+/* ============================================================
+   SHOT CHASSIS — every .ss-shot is exactly 1280×800
+   ============================================================ */
+.ss-shot {
+  width: 1280px;
+  height: 800px;
+  position: relative;
+  overflow: hidden;
+  font-family: 'Inter', system-ui, sans-serif;
+  color: var(--text);
+  isolation: isolate;
+}
+.ss-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: 64px 72px;
+  display: flex;
+  align-items: center;
+}
+.ss-content-stack {
+  flex-direction: column;
+  gap: 24px;
+  padding: 40px 72px 0;
+  justify-content: flex-start;
+}
+.ss-content-stack .ss-copy { flex-shrink: 0; }
+.ss-content-stack .ss-headline { font-size: 50px; margin-bottom: 12px; }
+.ss-content-stack .ss-sub { font-size: 16px; }
+.ss-content-stack .ss-eyebrow { margin-bottom: 14px; }
+.ss-content-split { gap: 56px; }
+.ss-content-split > .ss-left { flex: 1; max-width: 540px; }
+.ss-content-split > .ss-right { flex: 1; display: flex; justify-content: center; align-items: center; }
+
+/* ============================================================
+   BACKGROUND LAYERS
+   ============================================================ */
+.ss-bg-base, .ss-bg-mesh, .ss-bg-grid, .ss-bg-glow, .ss-bg-stripe, .ss-bg-glow-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Dark navy */
+.ss-bg-navy {
+  background:
+    radial-gradient(ellipse 80% 60% at 110% 10%, rgba(94,234,212,0.22), transparent 60%),
+    radial-gradient(ellipse 60% 50% at -10% 90%, rgba(20,209,195,0.14), transparent 60%),
+    linear-gradient(180deg, #0E1638 0%, #142049 55%, #0E1638 100%);
+}
+.ss-bg-mesh {
+  background:
+    radial-gradient(circle at 20% 30%, rgba(94,234,212,0.05) 0, transparent 25%),
+    radial-gradient(circle at 80% 70%, rgba(255,46,136,0.04) 0, transparent 25%);
+  mix-blend-mode: screen;
+}
+.ss-bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 30%, transparent 90%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 30%, transparent 90%);
+}
+.ss-bg-glow {
+  border-radius: 50%;
+  filter: blur(80px);
+  z-index: 0;
+}
+.ss-bg-glow-mint {
+  width: 600px; height: 600px;
+  top: -200px; right: -200px;
+  background: radial-gradient(circle, rgba(94,234,212,0.28), transparent 60%);
+}
+.ss-bg-glow-mint-2 {
+  width: 500px; height: 500px;
+  bottom: -150px; left: -100px;
+  background: radial-gradient(circle, rgba(20,209,195,0.18), transparent 60%);
+}
+
+/* Deep (shot 5) — slightly darker, with mint accent strip */
+.ss-bg-deep {
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 0%, rgba(94,234,212,0.18), transparent 60%),
+    linear-gradient(135deg, #0C1430 0%, #142049 50%, #0E1638 100%);
+}
+.ss-bg-mesh-deep {
+  background:
+    radial-gradient(circle at 70% 40%, rgba(94,234,212,0.10) 0, transparent 30%);
+  mix-blend-mode: screen;
+}
+.ss-bg-grid-bright {
+  background-image:
+    linear-gradient(to right, rgba(94,234,212,0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(94,234,212,0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 90% 80% at 50% 50%, #000 30%, transparent 90%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 50%, #000 30%, transparent 90%);
+}
+.ss-bg-stripe {
+  background: linear-gradient(90deg, transparent 0%, transparent 38%, rgba(94,234,212,0.06) 50%, transparent 62%, transparent 100%);
+}
+
+/* Light backgrounds */
+.ss-bg-light-mint {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 10%, #d6f7f1 0%, transparent 60%),
+    linear-gradient(180deg, #f6fdfb 0%, #ecf6f3 100%);
+}
+.ss-bg-light-cream {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 10%, #fff5e8 0%, transparent 60%),
+    linear-gradient(180deg, #fbf7f0 0%, #f4f0e6 100%);
+}
+.ss-bg-grid-light {
+  background-image:
+    linear-gradient(to right, rgba(6,32,24,0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(6,32,24,0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 30%, transparent 90%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 30%, transparent 90%);
+}
+.ss-bg-glow-light {
+  position: absolute;
+  width: 700px; height: 700px;
+  top: -250px; right: -100px;
+  border-radius: 50%;
+  filter: blur(100px);
+  background: radial-gradient(circle, rgba(20,209,195,0.18), transparent 60%);
+}
+
+/* Light theme inside a shot inherits :root from theme.css — no override needed.
+   Dark shots flip via existing [data-theme='dark'] selector in theme.css. */
+
+/* ============================================================
+   COPY BLOCK (headline / sub / eyebrow / accent)
+   ============================================================ */
+.ss-copy { position: relative; z-index: 3; }
+
+.ss-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 6px 12px 6px 10px;
+  background: rgba(94,234,212,0.10);
+  border: 1px solid rgba(94,234,212,0.25);
+  border-radius: 999px;
+  color: #5EEAD4;
+  margin-bottom: 20px;
+}
+.ss-shot[data-theme='light'] .ss-eyebrow {
+  background: rgba(15,184,172,0.10);
+  border-color: rgba(15,184,172,0.30);
+  color: #0FB8AC;
+}
+.ss-eyebrow-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.ss-headline {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  margin: 0 0 20px;
+  color: #fff;
+  text-wrap: balance;
+}
+.ss-shot[data-theme='light'] .ss-headline { color: #062018; }
+
+.ss-accent {
+  background: linear-gradient(135deg, #5EEAD4 0%, #14D1C3 60%, #0FB8AC 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  position: relative;
+  font-style: italic;
+  /* Italic glyphs lean past their inline box; background-clip:text would
+     otherwise crop the leading/trailing strokes. Use display:inline-block
+     with generous padding (margin compensates to keep layout unchanged). */
+  display: inline-block;
+  padding: 0.08em 0.2em 0.12em;
+  margin: -0.08em -0.14em;
+}
+
+.ss-sub {
+  font-size: 19px;
+  line-height: 1.45;
+  color: #8fa3ad;
+  margin: 0;
+  max-width: 540px;
+  text-wrap: pretty;
+  font-weight: 400;
+}
+.ss-shot[data-theme='light'] .ss-sub { color: #4a5c56; }
+
+.ss-copy-accent { margin-top: 24px; }
+
+.ss-bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ss-bullet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #cfe0d9;
+}
+.ss-shot[data-theme='light'] .ss-bullet { color: #062018; }
+.ss-bullet-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px; height: 22px;
+  background: rgba(94,234,212,0.14);
+  color: #5EEAD4;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid rgba(94,234,212,0.30);
+}
+
+/* Numbered steps (shot 2) */
+.ss-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+.ss-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  background: rgba(255,255,255,0.55);
+  border: 1px solid rgba(15,184,172,0.18);
+  border-radius: 10px;
+}
+.ss-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 26px; height: 26px;
+  background: #fff;
+  color: #0FB8AC;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+  font-family: 'Geist Mono', monospace;
+  border: 1px solid rgba(15,184,172,0.28);
+  flex-shrink: 0;
+}
+.ss-step-text { display: flex; flex-direction: column; gap: 2px; line-height: 1.2; }
+.ss-step-text strong { font-size: 14px; font-weight: 700; color: #062018; }
+.ss-step-text span { font-size: 12px; color: #4a5c56; }
+.ss-step-cta {
+  background: linear-gradient(135deg, #14D1C3 0%, #0FB8AC 100%);
+  border-color: rgba(255,255,255,0.30);
+  box-shadow: 0 8px 24px rgba(20,209,195,0.25);
+}
+.ss-step-cta .ss-step-num { background: #fff; color: #0FB8AC; }
+.ss-step-cta .ss-step-text strong { color: #fff; }
+.ss-step-cta .ss-step-text span { color: rgba(255,255,255,0.85); }
+
+/* ============================================================
+   POPUP STAGE — for shots 1 & 2
+   ============================================================ */
+.ss-popup-stage {
+  position: relative;
+  width: 480px;
+  height: 680px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ss-popup-aura {
+  position: absolute;
+  width: 580px;
+  height: 580px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(94,234,212,0.30), transparent 60%);
+  filter: blur(60px);
+  z-index: 0;
+}
+.ss-popup-aura-light {
+  background: radial-gradient(circle, rgba(20,209,195,0.30), transparent 60%);
+}
+.ss-popup-wrap {
+  position: relative;
+  z-index: 2;
+  zoom: 1.1;
+  filter: drop-shadow(0 30px 60px rgba(0,0,0,0.45));
+}
+.ss-shot[data-theme='light'] .ss-popup-wrap {
+  filter: drop-shadow(0 20px 50px rgba(6,32,24,0.18));
+}
+.ss-popup-wrap-tilt-l { zoom: 1.05; }
+.ss-popup-shadow { display: none; }
+
+/* Patch: keep delta pill on one line in our scaled popups */
+.ss-shot .hero-delta { white-space: nowrap; }
+.ss-shot .hero-was { white-space: nowrap; }
+
+/* Floating tags around the popup */
+.ss-float-tag {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  z-index: 3;
+  white-space: nowrap;
+  backdrop-filter: blur(12px);
+}
+.ss-float-tag strong { display: block; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+.ss-float-tag span { display: block; }
+.ss-float-text { display: flex; flex-direction: column; gap: 2px; text-align: left; line-height: 1.15; }
+.ss-float-text > span:last-child { font-size: 11px; opacity: 0.75; font-weight: 500; }
+
+.ss-float-drop {
+  top: 30px;
+  right: 0px;
+  background: linear-gradient(135deg, #5EEAD4 0%, #14D1C3 100%);
+  color: #062018;
+  box-shadow: 0 12px 40px rgba(20,209,195,0.40);
+  transform: rotate(4deg);
+}
+.ss-float-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  background: rgba(6,32,24,0.15);
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.ss-float-alert {
+  bottom: 30px;
+  left: -20px;
+  background: rgba(20, 30, 60, 0.85);
+  border: 1px solid rgba(94,234,212,0.30);
+  color: #fff;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+  transform: rotate(-3deg);
+}
+.ss-float-alert .ss-float-text > span:last-child { color: #8fa3ad; }
+.ss-float-pulse {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #5EEAD4;
+  box-shadow: 0 0 0 4px rgba(94,234,212,0.30), 0 0 12px #5EEAD4;
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+
+/* Shot 2 — split layout (copy left, popup right with callouts in margin) */
+.ss-popup-stage-2 {
+  position: relative;
+  width: 540px;
+  height: 700px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Callouts in shot 2 — placed in the margin around the popup */
+.ss-callout {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #062018;
+  background: #fff;
+  border: 1px solid rgba(15,184,172,0.20);
+  box-shadow: 0 10px 30px rgba(6,32,24,0.10);
+  z-index: 4;
+  white-space: nowrap;
+}
+.ss-callout-num {
+  display: inline-grid;
+  place-items: center;
+  width: 20px; height: 20px;
+  background: #14D1C3;
+  color: #fff;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 800;
+  font-family: 'Geist Mono', monospace;
+  flex-shrink: 0;
+}
+.ss-callout-track {
+  top: 60px;
+  left: -110px;
+  transform: rotate(-3deg);
+}
+.ss-callout-cta {
+  bottom: 70px;
+  left: -140px;
+  transform: rotate(-2deg);
+  background: linear-gradient(135deg, #14D1C3 0%, #0FB8AC 100%);
+  color: #fff;
+  border-color: rgba(255,255,255,0.30);
+  box-shadow: 0 12px 40px rgba(20,209,195,0.30);
+}
+.ss-callout-cta .ss-callout-num { background: #fff; color: #0FB8AC; }
+
+
+/* ============================================================
+   WINDOW frame for dashboard tiles (shots 3, 4, 5)
+   ============================================================ */
+.ss-window {
+  width: 1140px;
+  height: 540px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bg, #fff);
+  box-shadow:
+    0 30px 80px rgba(0,0,0,0.40),
+    0 4px 16px rgba(0,0,0,0.20),
+    0 0 0 1px rgba(255,255,255,0.06);
+  position: relative;
+  z-index: 2;
+}
+.ss-shot[data-theme='dark'] .ss-window {
+  box-shadow:
+    0 30px 80px rgba(0,0,0,0.55),
+    0 4px 16px rgba(0,0,0,0.30),
+    0 0 0 1px rgba(94,234,212,0.10);
+}
+
+.ss-window-chrome {
+  height: 32px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0));
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.ss-shot[data-theme='light'] .ss-window-chrome {
+  background: linear-gradient(180deg, #f4f4f4, #ebebeb);
+  border-bottom: 1px solid rgba(0,0,0,0.05);
+}
+.ss-shot[data-theme='dark'] .ss-window-chrome {
+  background: linear-gradient(180deg, #1a2240, #141a36);
+  border-bottom: 1px solid rgba(94,234,212,0.08);
+}
+
+.ss-win-dots { display: flex; gap: 6px; }
+.ss-win-dots span {
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.20);
+}
+.ss-shot[data-theme='light'] .ss-win-dots span { background: rgba(0,0,0,0.15); }
+.ss-win-dots span:nth-child(1) { background: #ff5f57; }
+.ss-win-dots span:nth-child(2) { background: #febc2e; }
+.ss-win-dots span:nth-child(3) { background: #28c840; }
+
+.ss-win-addr {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 6px;
+  font-size: 11px;
+  color: #8fa3ad;
+  font-family: 'Geist Mono', monospace;
+}
+.ss-shot[data-theme='light'] .ss-win-addr { background: rgba(0,0,0,0.05); color: #4a5c56; }
+
+/* ---- Scaled dashboard contents ----
+   The dashboard is naturally 1280px wide; we scale it down to fit
+   inside the windowed canvas. Use a viewport wrapper to clip + size. */
+.ss-dash-scale {
+  width: 100%;
+  height: calc(100% - 32px);
+  overflow: hidden;
+  position: relative;
+}
+.ss-dash-scale > .dash {
+  zoom: 0.84;
+}
+.ss-dash-scale-lists > .dash {
+  zoom: 0.84;
+}
+
+/* Boost sidebar contrast at the smaller scale we render at */
+.ss-shot .side-sec-title { color: #5EEAD4; font-weight: 700; opacity: 0.9; }
+.ss-shot .side-item { color: var(--text); font-weight: 500; }
+.ss-shot .side-item-count { color: var(--text-muted); font-weight: 600; }
+
+/* Force a sensible look for dashboards inside the scaled frame */
+.ss-dash-scale .dash { box-shadow: none; }
+
+/* ============================================================
+   SHOT 5 — closing "wins" stack
+   ============================================================ */
+
+/* Big tabular savings stats on the left side */
+.ss-savings { margin-top: 8px; }
+.ss-savings-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 28px;
+  padding: 14px 22px;
+  background: rgba(94,234,212,0.06);
+  border: 1px solid rgba(94,234,212,0.20);
+  border-radius: 14px;
+}
+.ss-savings-stat { display: flex; flex-direction: column; gap: 2px; }
+.ss-savings-num {
+  font: 800 38px/1 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, #5EEAD4 0%, #14D1C3 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-variant-numeric: tabular-nums;
+}
+.ss-savings-lbl {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8FA3AD;
+  font-weight: 600;
+}
+.ss-savings-sep {
+  width: 1px;
+  align-self: stretch;
+  background: rgba(94,234,212,0.18);
+}
+
+/* Stage that holds the floating "win" cards */
+.ss-wins-stage {
+  position: relative;
+  width: 520px;
+  height: 640px;
+}
+.ss-wins-aura {
+  position: absolute;
+  inset: 60px 40px 60px 40px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(94,234,212,0.18) 0%, rgba(94,234,212,0.08) 35%, transparent 70%);
+  z-index: 0;
+}
+
+/* Individual win card */
+.ss-win {
+  position: absolute;
+  width: 380px;
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 12px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #142049 0%, #0E1638 100%);
+  border: 1px solid rgba(94,234,212,0.22);
+  border-radius: 14px;
+  box-shadow:
+    0 30px 60px rgba(0,0,0,0.45),
+    0 8px 20px rgba(0,0,0,0.25),
+    0 0 0 1px rgba(94,234,212,0.06) inset;
+  z-index: 2;
+}
+
+/* Position each card in a slightly chaotic stack */
+.ss-win-0 { top: 24px;  left: 32px;  transform: rotate(-3.5deg); z-index: 4; }
+.ss-win-1 { top: 174px; right: 0px;  transform: rotate(3deg);    z-index: 3; }
+.ss-win-2 { top: 324px; left: 16px;  transform: rotate(-2deg);   z-index: 2; }
+.ss-win-3 { top: 474px; right: 16px; transform: rotate(2.5deg);  z-index: 1; }
+
+/* The "top" card gets a stronger mint border + a subtle glow */
+.ss-win-0 {
+  border-color: rgba(94,234,212,0.45);
+  box-shadow:
+    0 30px 60px rgba(0,0,0,0.55),
+    0 0 0 1px rgba(94,234,212,0.15) inset,
+    0 0 40px rgba(94,234,212,0.12);
+}
+
+.ss-win-bell {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #5EEAD4 0%, #14D1C3 100%);
+  color: #062018;
+  box-shadow: 0 6px 16px rgba(94,234,212,0.30);
+}
+.ss-win-body { min-width: 0; }
+
+.ss-win-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ss-win-tag {
+  font: 700 10.5px/1 'Inter';
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  background: rgba(94,234,212,0.16);
+  color: #5EEAD4;
+  border: 1px solid rgba(94,234,212,0.30);
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ss-win-time {
+  font-size: 11px;
+  color: #8FA3AD;
+  font-family: 'Geist Mono', monospace;
+}
+
+.ss-win-prod {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.ss-win-thumb {
+  width: 36px; height: 36px;
+  border-radius: 7px;
+  border: 1px solid rgba(255,255,255,0.10);
+  flex-shrink: 0;
+}
+.ss-win-prod-text { min-width: 0; flex: 1; }
+.ss-win-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #E8FBF5;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ss-win-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 11px;
+  color: #8FA3AD;
+}
+.ss-win-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: #cfe0d9;
+}
+.ss-win-list-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 6px var(--c);
+}
+.ss-win-sep { color: #3a4658; }
+
+.ss-win-price-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(94,234,212,0.10);
+}
+.ss-win-was {
+  font-size: 12px;
+  color: #5A6C79;
+  text-decoration: line-through;
+  font-variant-numeric: tabular-nums;
+}
+.ss-win-arrow { color: #5A6C79; font-size: 12px; }
+.ss-win-now {
+  font: 700 16px/1 'Inter';
+  color: #E8FBF5;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.ss-win-pill {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+  background: linear-gradient(135deg, #5EEAD4 0%, #14D1C3 100%);
+  color: #062018;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ss-win-pill strong { font-size: 12.5px; font-weight: 800; }
+
+/* ============================================================
+   Hide tweaks panel etc inside captured tiles
+   ============================================================ */
+.ss-tile .tweaks-panel { display: none !important; }

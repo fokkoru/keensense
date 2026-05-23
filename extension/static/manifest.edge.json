@@ -1,0 +1,7 @@
+{
+  "permissions": ["offscreen", "tabGroups"],
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  }
+}

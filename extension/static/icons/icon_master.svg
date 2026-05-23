@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="cyberNeon" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00FFA3" />
+      <stop offset="100%" stop-color="#03E1FF" />
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#03E1FF" flood-opacity="0.4"/>
+    </filter>
+  </defs>
+  
+  <g filter="url(#glow)">
+    <!-- Main S curve representing KeenSense and Tracking trend line -->
+    <path d="M 96 36 C 96 8, 32 8, 32 36 C 32 60, 96 68, 96 92 C 96 120, 32 120, 32 92" 
+          fill="none" stroke="url(#cyberNeon)" stroke-width="22" stroke-linecap="round"/>
+          
+    <!-- Bright sensor nodes at the ends -->
+    <circle cx="96" cy="36" r="11" fill="#FFFFFF"/>
+    <circle cx="32" cy="92" r="11" fill="#FFFFFF"/>
+  </g>
+</svg>

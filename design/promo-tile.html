@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=900"/>
+  <title>keensense.app — Chrome Web Store promo tile</title>
+  <link rel="icon" href="assets/icon128.png"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600&family=Newsreader:ital,wght@1,500;1,600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="styles/theme.css"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #050816; font-family: var(--font-sans); color: var(--text); }
+
+    .page {
+      min-height: 100vh;
+      padding: 48px 24px 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+    }
+    .page-head {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: #8FA3AD;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .page-head img { width: 22px; height: 22px; }
+    .page-head .sep { color: #2A3550; }
+    .tile-row {
+      display: flex;
+      flex-direction: column;
+      gap: 40px;
+      align-items: center;
+    }
+
+    /* ───────── 440×280 tile chassis ───────── */
+    .tile {
+      width: 440px;
+      height: 280px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 12px;
+      box-shadow: 0 30px 60px rgba(0,0,0,0.45), 0 2px 12px rgba(94,234,212,0.06);
+      isolation: isolate;
+    }
+    .tile-head {
+      width: 440px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #5A6C79;
+      padding: 0 2px 10px;
+    }
+    .tile-head b { color: #B4C5CC; font-weight: 600; letter-spacing: 0.16em; }
+    .tile-head .pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(94,234,212,0.25);
+      background: rgba(94,234,212,0.06);
+      color: #5EEAD4;
+      letter-spacing: 0.10em;
+    }
+
+    /* ── Shared decorative backdrop ── */
+    .tile-bg {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(80% 110% at 75% 30%, rgba(94,234,212,0.20), transparent 55%),
+        radial-gradient(60% 90% at 15% 90%, rgba(20,209,195,0.10), transparent 60%),
+        #060B1F;
+      z-index: 0;
+    }
+    .tile-bg-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(94,234,212,0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(94,234,212,0.05) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: radial-gradient(60% 80% at 55% 50%, #000 30%, transparent 100%);
+      -webkit-mask-image: radial-gradient(60% 80% at 55% 50%, #000 30%, transparent 100%);
+      z-index: 0;
+    }
+
+    /* ── Tile A — wordmark + tagline (primary) ── */
+    .tile-a {
+      padding: 28px 30px 26px;
+    }
+    .tile-a .row {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      justify-content: space-between;
+    }
+    .tile-a .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .tile-a .brand img { width: 28px; height: 28px; display: block; }
+    .tile-a .brand-name {
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.012em;
+      color: #E8FBF5;
+    }
+    .tile-a .brand-name .dot {
+      color: #14D1C3;
+      margin: 0 1px;
+    }
+    .tile-a .brand-name .tld {
+      color: #5A6C79;
+      font-weight: 500;
+    }
+    .tile-a .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px 3px 6px;
+      border-radius: 999px;
+      background: rgba(94,234,212,0.10);
+      border: 1px solid rgba(94,234,212,0.25);
+      color: #5EEAD4;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+    }
+    .tile-a .badge .dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #14D1C3;
+      box-shadow: 0 0 6px #14D1C3;
+    }
+    .tile-a .head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tile-a .tagline {
+      font-size: 38px;
+      line-height: 1.05;
+      letter-spacing: -0.022em;
+      font-weight: 800;
+      color: #FFFFFF;
+      margin: 0;
+    }
+    .tile-a .tagline em {
+      font-family: 'Newsreader', serif;
+      font-style: italic;
+      font-weight: 500;
+      background: linear-gradient(135deg, #5EEAD4 0%, #14D1C3 60%, #0FB8AC 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      letter-spacing: -0.018em;
+    }
+    .tile-a .foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #8FA3AD;
+      font-size: 12px;
+      letter-spacing: -0.005em;
+    }
+    .tile-a .foot .meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tile-a .foot .meta .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #14D1C3;
+    }
+    .tile-a .foot .ping {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #5EEAD4;
+    }
+
+    /* ── Tile B — proof chip composition ── */
+    .tile-b { padding: 26px 28px; }
+    .tile-b .layer { position: relative; z-index: 1; height: 100%; display: grid; grid-template-rows: auto 1fr auto; gap: 16px; }
+    .tile-b .brand {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-weight: 700; font-size: 14px; letter-spacing: -0.01em; color: #E8FBF5;
+    }
+    .tile-b .brand img { width: 20px; height: 20px; }
+    .tile-b .brand .tld { color: #5A6C79; font-weight: 500; }
+    .tile-b .brand .dot { color: #14D1C3; }
+    .tile-b .heading {
+      font-size: 27px; line-height: 1.08; letter-spacing: -0.020em; font-weight: 800; color: #FFFFFF; margin: 0;
+    }
+    .tile-b .heading em {
+      font-family: 'Newsreader', serif; font-style: italic; font-weight: 500;
+      background: linear-gradient(135deg, #5EEAD4 0%, #14D1C3 60%, #0FB8AC 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .tile-b .row-chips {
+      display: flex; gap: 8px; align-items: stretch; flex-direction: column;
+    }
+    .tile-b .chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      background: rgba(94,234,212,0.07);
+      border: 1px solid rgba(94,234,212,0.22);
+      color: #C9F5EC;
+      font-size: 12px;
+      letter-spacing: -0.005em;
+      white-space: nowrap;
+      flex-shrink: 0;
+      align-self: flex-start;
+    }
+    .tile-b .chip strong { color: #14D1C3; font-weight: 600; }
+    .tile-b .chip .arrow { color: #14D1C3; font-weight: 700; }
+    .tile-b .chip.drop {
+      background: linear-gradient(135deg, rgba(94,234,212,0.22), rgba(20,209,195,0.12));
+      border-color: rgba(94,234,212,0.45);
+      color: #062018;
+      font-weight: 600;
+    }
+    .tile-b .chip.drop strong { color: #062018; }
+    .tile-b .chip.muted {
+      background: transparent;
+      border-color: rgba(255,255,255,0.10);
+      color: #8FA3AD;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .tile-b .chip.muted strong { color: #C9F5EC; font-family: var(--font-sans); font-size: 12px; letter-spacing: -0.005em; text-transform: none; }
+
+    /* ── Tile C — bold wordmark only ── */
+    .tile-c {
+      padding: 0;
+      display: grid;
+      place-items: center;
+    }
+    .tile-c .layer {
+      position: relative; z-index: 1; text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+    }
+    .tile-c .mark img { width: 56px; height: 56px; display: block; filter: drop-shadow(0 8px 18px rgba(20,209,195,0.30)); }
+    .tile-c .word {
+      font-weight: 800; font-size: 38px; letter-spacing: -0.025em; color: #E8FBF5;
+    }
+    .tile-c .word .dot { color: #14D1C3; }
+    .tile-c .word .tld { color: #5A6C79; font-weight: 500; }
+    .tile-c .tag {
+      font-family: 'Newsreader', serif; font-style: italic; font-size: 17px; color: #8FA3AD;
+    }
+    .tile-c .tag em {
+      background: linear-gradient(135deg, #5EEAD4 0%, #14D1C3 60%, #0FB8AC 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      font-style: italic; font-weight: 600;
+    }
+
+    /* ── controls (hidden in clean mode) ── */
+    .controls {
+      display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: 920px;
+    }
+    .ctrl {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(94,234,212,0.20);
+      background: rgba(94,234,212,0.06);
+      color: #C9F5EC;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .ctrl:hover { background: rgba(94,234,212,0.12); border-color: rgba(94,234,212,0.40); }
+
+    body.clean .page { padding: 0; gap: 0; align-items: stretch; }
+    body.clean .page-head,
+    body.clean .controls,
+    body.clean .tile-head { display: none; }
+    body.clean .tile {
+      border-radius: 0;
+      box-shadow: none;
+      position: fixed;
+      left: 0;
+      top: 0;
+    }
+    body.clean .tile-row { gap: 0; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="page-head">
+      <img src="assets/icon128.png" alt=""/>
+      <span><b style="color:#E8FBF5;font-weight:600;letter-spacing:-0.005em;">keensense.app</b></span>
+      <span class="sep">·</span>
+      <span>chrome web store · small promo tile · 440 × 280</span>
+    </header>
+
+    <div class="controls">
+      <button class="ctrl" onclick="document.body.classList.add('clean'); document.documentElement.dataset.show='a';">Show A only</button>
+      <button class="ctrl" onclick="document.body.classList.add('clean'); document.documentElement.dataset.show='b';">Show B only</button>
+      <button class="ctrl" onclick="document.body.classList.add('clean'); document.documentElement.dataset.show='c';">Show C only</button>
+      <button class="ctrl" onclick="document.body.classList.remove('clean'); document.documentElement.dataset.show='';">Show all</button>
+    </div>
+
+    <div class="tile-row">
+
+      <!-- Tile A · primary — wordmark + tagline -->
+      <div data-tile="a">
+        <div class="tile-head"><b>A · primary</b><span class="pill">recommended</span></div>
+        <div class="tile tile-a" id="tile-a" data-promo-id="a">
+          <div class="tile-bg"></div>
+          <div class="tile-bg-grid"></div>
+          <div class="row">
+            <div class="head-row">
+              <div class="brand">
+                <img src="assets/icon128.png" alt=""/>
+                <span class="brand-name">keensense<span class="dot">.</span><span class="tld">app</span></span>
+              </div>
+              <span class="badge"><span class="dot"></span>price&nbsp;tracker</span>
+            </div>
+            <h2 class="tagline">A <em>keen sense</em><br/>for&nbsp;price.</h2>
+            <div class="foot">
+              <span class="meta"><span class="dot"></span>Tracks any store, alerts on drops</span>
+              <span class="ping">−25% &middot; just&nbsp;now</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tile B · proof — heading + delta chip -->
+      <div data-tile="b">
+        <div class="tile-head"><b>B · proof</b><span class="pill" style="background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);color:#8FA3AD;">alt</span></div>
+        <div class="tile tile-b" id="tile-b" data-promo-id="b">
+          <div class="tile-bg"></div>
+          <div class="tile-bg-grid"></div>
+          <div class="layer">
+            <div class="brand"><img src="assets/icon128.png" alt=""/>keensense<span class="dot">.</span><span class="tld">app</span></div>
+            <h2 class="heading">Catch every<br/><em>price drop.</em></h2>
+            <div class="row-chips">
+              <span class="chip drop"><span class="arrow">↓</span><strong>−25%</strong>&nbsp;Sony WH-1000XM5</span>
+              <span class="chip muted">was $399&nbsp;&nbsp;·&nbsp;&nbsp;now&nbsp;<strong>$298</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tile C · mark — minimal -->
+      <div data-tile="c">
+        <div class="tile-head"><b>C · mark</b><span class="pill" style="background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);color:#8FA3AD;">alt</span></div>
+        <div class="tile tile-c" id="tile-c" data-promo-id="c">
+          <div class="tile-bg"></div>
+          <div class="tile-bg-grid"></div>
+          <div class="layer">
+            <div class="mark"><img src="assets/icon128.png" alt=""/></div>
+            <div class="word">keensense<span class="dot">.</span><span class="tld">app</span></div>
+            <div class="tag">A <em>keen sense</em> for price.</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // Filter to single tile when data-show is set.
+    (function () {
+      const ds = document.documentElement.dataset;
+      function apply() {
+        document.querySelectorAll('[data-tile]').forEach(el => {
+          el.style.display = (!ds.show || el.dataset.tile === ds.show) ? '' : 'none';
+        });
+      }
+      new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-show'] });
+      // URL ?tile=a switches at load
+      const m = location.search.match(/[?&]tile=([abc])/);
+      if (m) { ds.show = m[1]; document.body.classList.add('clean'); }
+      apply();
+    })();
+  </script>
+</body>
+</html>

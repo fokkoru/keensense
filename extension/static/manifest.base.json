@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "KeenSense — Price Tracker",
+  "version": "0.1.0",
+  "description": "Track prices on any website. Local-first — your tracked data stays on your device, with no KeenSense server.",
+  "homepage_url": "https://github.com/fokkoru/keensense",
+  "permissions": ["alarms", "storage", "notifications", "activeTab", "scripting", "tabs"],
+  "host_permissions": [],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "action": {
+    "default_title": "KeenSense — Price Tracker",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "dashboard.html#settings",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["fonts/*"],
+      "matches": ["https://*/*"],
+      "use_dynamic_url": true
+    }
+  ]
+}

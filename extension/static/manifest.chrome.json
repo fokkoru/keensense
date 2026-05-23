@@ -1,0 +1,8 @@
+{
+  "permissions": ["offscreen", "tabGroups"],
+  "minimum_chrome_version": "120",
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  }
+}

@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>keensense.app — logomark</title>
+  <link rel="icon" href="assets/icon128.png"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="styles/theme.css"/>
+  <link rel="stylesheet" href="styles/layout.css"/>
+<style>
+.logo-page {
+  padding: 40px 48px 64px;
+  max-width: 1320px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+.logo-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.logo-head h1 { font-size: 28px; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
+.logo-head-sub { font-size: 13px; color: var(--text-muted); margin-top: 6px; max-width: 680px; line-height: 1.55; }
+.logo-head-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); letter-spacing: 0.08em; text-transform: uppercase; text-align: right; display: flex; flex-direction: column; gap: 4px; }
+.logo-head-meta strong { color: var(--text-muted); font-weight: 500; }
+
+.sec-label { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+.sec-num { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); letter-spacing: 0.12em; }
+.sec-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.sec-desc { font-size: 12.5px; color: var(--text-muted); }
+
+/* ===== 01 · Hero — honours the mark as-is ===== */
+.hero-wrap {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 20px;
+}
+.hero-stage {
+  position: relative;
+  height: 380px;
+  border-radius: 18px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 560px 340px at 50% 58%, rgba(20, 209, 195, 0.22), transparent 70%),
+    radial-gradient(ellipse 900px 500px at 50% 110%, rgba(94, 234, 212, 0.12), transparent 70%),
+    linear-gradient(180deg, #0a0d13 0%, #050709 100%);
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.hero-stage::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 560px 360px at 50% 55%, black 20%, transparent 70%);
+  -webkit-mask-image: radial-gradient(ellipse 560px 360px at 50% 55%, black 20%, transparent 70%);
+  pointer-events: none;
+}
+.hero-stage::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 320px; height: 320px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px dashed rgba(94, 234, 212, 0.18);
+  pointer-events: none;
+  animation: ring-spin 40s linear infinite;
+}
+@keyframes ring-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.hero-inner {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+}
+.hero-halo {
+  position: absolute;
+  inset: -50px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(94, 234, 212, 0.38), rgba(20, 209, 195, 0.16) 40%, transparent 70%);
+  filter: blur(18px);
+  animation: hero-breathe 4s ease-in-out infinite;
+}
+@keyframes hero-breathe {
+  0%, 100% { opacity: 0.78; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+.hero-inner img {
+  width: 160px; height: 160px;
+  filter: drop-shadow(0 8px 34px rgba(20, 209, 195, 0.4));
+  position: relative;
+  z-index: 3;
+}
+.hero-corner {
+  position: absolute;
+  bottom: 18px; left: 22px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: rgba(255,255,255,0.4);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  z-index: 3;
+}
+.hero-corner strong { color: rgba(255,255,255,0.85); font-weight: 500; }
+.hero-corner-2 {
+  position: absolute;
+  bottom: 18px; right: 22px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: rgba(255,255,255,0.3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  z-index: 3;
+}
+
+.hero-info {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.info-row { display: flex; flex-direction: column; gap: 4px; }
+.info-key { font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; }
+.info-val { font-size: 13px; color: var(--text); line-height: 1.5; }
+.chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  background: var(--surface-raised);
+}
+.chip-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+/* ===== 02 · Plaques ===== */
+.plaques-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.plaque {
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid transparent;
+}
+.plaque img { width: 46%; height: 46%; }
+.plaque.p-light { background: #ffffff; border-color: rgba(15,23,42,0.08); }
+.plaque.p-paper { background: #f4f5f7; border-color: rgba(15,23,42,0.06); }
+.plaque.p-dark { background: #0B0F15; }
+.plaque.p-noir { background: #000; }
+.plaque.p-cyan { background: linear-gradient(135deg, #14d1c3 0%, #0ea5a0 100%); }
+.plaque.p-deep { background: linear-gradient(145deg, #0f172a 0%, #020617 100%); }
+.plaque.p-grid {
+  background:
+    linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(145deg, #0a0d13, #050709);
+}
+.plaque.p-mesh {
+  background:
+    radial-gradient(circle at 20% 30%, rgba(94, 234, 212, 0.4), transparent 50%),
+    radial-gradient(circle at 80% 70%, rgba(20, 209, 195, 0.4), transparent 50%),
+    #0a0d13;
+}
+
+.cell-label { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-dim); letter-spacing: 0.05em; text-transform: uppercase; }
+.cell-label strong { color: var(--text-muted); font-weight: 500; }
+.cell-label-sep { color: var(--text-dim); }
+.cell-verdict {
+  margin-left: auto;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.cell-verdict.ok   { color: #0FB8AC; background: rgba(15,184,172,0.12); }
+.cell-verdict.warn { color: #C48B10; background: rgba(196,139,16,0.14); }
+
+/* ===== 03 · Light-surface rule (tile on a badge) ===== */
+.light-rule {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.rule-cell {
+  background: #ffffff;
+  border: 1px solid rgba(15,23,42,0.08);
+  border-radius: 16px;
+  aspect-ratio: 1/1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+}
+.rule-cell.bad::before {
+  content: '';
+  position: absolute; inset: 0;
+  border: 1.5px dashed #E01572;
+  border-radius: 16px;
+  pointer-events: none;
+}
+.rule-cell .tile {
+  width: 56%;
+  aspect-ratio: 1/1;
+  border-radius: 22%;
+  display: grid;
+  place-items: center;
+}
+.rule-cell .tile img { width: 72%; height: 72%; }
+.rule-cell .tile.t-dark { background: #0B0F15; }
+.rule-cell .tile.t-deep { background: linear-gradient(145deg,#0f172a,#020617); box-shadow: 0 8px 24px rgba(15,23,42,0.16); }
+.rule-cell.bad .tile { background: transparent; }
+.rule-cell.bad .tile img { opacity: 0.85; }
+
+/* ===== 04 · Animated states (from v1) ===== */
+.anim-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.anim-cell {
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: radial-gradient(ellipse at center, #0f1620 0%, #050709 80%);
+}
+.anim-cell img { width: 45%; height: 45%; z-index: 3; position: relative; }
+.anim-a .anim-a-halo {
+  position: absolute; inset: 22% 22%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(94, 234, 212, 0.55), transparent 60%);
+  filter: blur(16px);
+  animation: hero-breathe 3s ease-in-out infinite;
+}
+.anim-b .anim-ring {
+  position: absolute; top: 50%; left: 50%;
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(94, 234, 212, 0.6);
+  transform: translate(-50%, -50%) scale(0.8);
+  animation: anim-pulse 2.4s ease-out infinite;
+  opacity: 0;
+}
+.anim-b .anim-ring:nth-child(2) { animation-delay: 0.8s; }
+.anim-b .anim-ring:nth-child(3) { animation-delay: 1.6s; }
+@keyframes anim-pulse {
+  0%   { transform: translate(-50%, -50%) scale(0.6); opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(2.8); opacity: 0; }
+}
+.anim-c .anim-signal-track {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  z-index: 4;
+  pointer-events: none;
+}
+.anim-c .anim-signal {
+  position: absolute;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 12px #fff, 0 0 24px #5EEAD4;
+  animation: anim-signal 3.2s cubic-bezier(.55,0,.3,1) infinite;
+}
+.anim-c .anim-signal.s2 { animation-delay: 1.6s; }
+@keyframes anim-signal {
+  0%   { transform: translate(-34px, -26px) scale(0.4); opacity: 0; }
+  15%  { opacity: 1; transform: translate(-34px, -26px) scale(1); }
+  45%  { transform: translate(8px, 8px) scale(0.9); opacity: 1; }
+  75%  { transform: translate(32px, 30px) scale(1); opacity: 1; }
+  90%  { opacity: 0.4; }
+  100% { transform: translate(32px, 30px) scale(0.3); opacity: 0; }
+}
+.anim-d .anim-scan {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg,
+    transparent 0%, transparent 48%,
+    rgba(94, 234, 212, 0.85) 50%,
+    transparent 52%, transparent 100%);
+  background-size: 100% 300%;
+  animation: anim-scan 2.6s linear infinite;
+  mix-blend-mode: screen;
+  z-index: 4;
+  pointer-events: none;
+}
+@keyframes anim-scan {
+  0%   { background-position: 0 -100%; }
+  100% { background-position: 0 200%; }
+}
+
+/* ===== 05 · Scale ===== */
+.scale-shell {
+  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-raised) 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 32px 24px;
+  overflow-x: auto;
+}
+.scale-row { display: flex; align-items: flex-end; justify-content: center; gap: 32px; min-width: min-content; }
+.scale-item { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.scale-img-wrap { display: grid; place-items: center; padding: 6px; }
+.scale-img-wrap img { display: block; image-rendering: -webkit-optimize-contrast; }
+.scale-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); letter-spacing: 0.05em; }
+.scale-label strong { color: var(--text); font-weight: 500; font-size: 11px; }
+
+/* ===== 06 · Context ===== */
+.ctx-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.ctx-cell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.ctx-cell-stage { padding: 24px; display: grid; place-items: center; flex: 1; min-height: 180px; }
+.ctx-cell-foot {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-raised);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ctx-browser-tabs {
+  background: #1f2430;
+  padding: 10px 8px 0;
+  display: flex;
+  gap: 4px;
+  border-radius: 10px 10px 0 0;
+  width: 100%;
+  max-width: 360px;
+}
+.ctx-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  height: 32px;
+  background: #0a0d13;
+  border-radius: 8px 8px 0 0;
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+.ctx-tab img { width: 14px; height: 14px; }
+.ctx-dock {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+  padding: 10px 14px;
+  background: rgba(255,255,255,0.14);
+  backdrop-filter: blur(16px);
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.22);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+}
+.ctx-dock-item {
+  width: 48px; height: 48px;
+  border-radius: 11px;
+  display: grid; place-items: center;
+  background: linear-gradient(145deg,#e5e7eb,#9ca3af);
+}
+.ctx-dock-item.big {
+  width: 60px; height: 60px;
+  transform: translateY(-8px);
+  background: transparent;
+  box-shadow: 0 8px 24px rgba(20,209,195,0.3);
+}
+.ctx-dock-item.big img { width: 100%; height: 100%; }
+.ctx-wallpaper {
+  flex: 1;
+  background: linear-gradient(135deg, #0ea5a0 0%, #1e293b 50%, #0f172a 100%);
+  display: grid; place-items: end center; padding: 24px;
+}
+.ctx-toolbar {
+  background: #f1f3f7;
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  max-width: 300px;
+  border: 1px solid rgba(15,23,42,0.06);
+}
+.ctx-toolbar-btn {
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  border-radius: 6px;
+  color: #64748b;
+}
+/* On the light toolbar, we put the mark inside a small dark tile — same rule as §03 */
+.ctx-toolbar-btn.active {
+  background: #0B0F15;
+  border: 1px solid rgba(15,23,42,0.12);
+  position: relative;
+}
+.ctx-toolbar-btn.active img { width: 22px; height: 22px; }
+
+/* ===== 07 · Lockups ===== */
+.lockup-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.lockup-cell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px;
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.lockup-cell-tag {
+  position: absolute;
+  top: 12px; left: 14px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.lockup-horiz { display: flex; align-items: center; gap: 14px; }
+.lockup-horiz img { width: 52px; height: 52px; }
+.lockup-horiz .lockup-word { font-size: 36px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--text); }
+.lockup-horiz .lockup-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 3px; }
+.lockup-horiz .lockup-word-group { display: flex; flex-direction: column; }
+.lockup-stack { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.lockup-stack img { width: 64px; height: 64px; }
+.lockup-stack .lockup-word { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; line-height: 1; color: var(--text); }
+.lockup-stack .lockup-sub { font-size: 10px; color: var(--text-dim); letter-spacing: 0.16em; text-transform: uppercase; margin-top: 4px; font-family: var(--font-mono); }
+.lockup-word-only { display: flex; align-items: baseline; gap: 2px; }
+.lockup-word-only img { width: 42px; height: 42px; transform: translateY(6px); }
+.lockup-word-only .word-rest { font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--text); }
+
+/* ===== Tweaks panel ===== */
+.tweaks-panel {
+  position: fixed; bottom: 20px; right: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: var(--shadow-lg);
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 100;
+  width: 240px;
+}
+.tweaks-panel.active { display: flex; }
+.tweaks-head { display: flex; justify-content: space-between; align-items: center; }
+.tweaks-title { font-size: 12px; font-weight: 600; }
+.tweaks-row { display: flex; align-items: center; gap: 10px; }
+.tweaks-label { font-size: 11px; color: var(--text-muted); font-weight: 500; min-width: 48px; }
+.seg { display: inline-flex; background: var(--surface-raised); border-radius: 6px; padding: 2px; gap: 2px; }
+.seg-btn { border: none; background: transparent; font-size: 11px; padding: 4px 10px; border-radius: 4px; cursor: pointer; color: var(--text-muted); }
+.seg-btn.active { background: var(--surface); color: var(--text); }
+
+.logo-foot-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.logo-foot-nav a {
+  color: var(--text);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+@media (max-width: 1024px) {
+  .plaques-grid, .anim-grid { grid-template-columns: repeat(2, 1fr); }
+  .ctx-grid, .lockup-grid, .light-rule { grid-template-columns: 1fr; }
+  .hero-wrap { grid-template-columns: 1fr; }
+}
+
+/* Rollback banner */
+.rollback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid rgba(15,184,172,0.4);
+  background: rgba(15,184,172,0.08);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--text);
+}
+.rollback strong { color: #0FB8AC; font-weight: 600; }
+.rollback-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #0FB8AC;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border: 1px solid rgba(15,184,172,0.4);
+  border-radius: 4px;
+}
+</style>
+</head>
+<body>
+  <main class="logo-page">
+    <header class="logo-head">
+      <div>
+        <h1>keensense<span style="color:var(--accent-strong);">.</span><span style="font-family:var(--font-mono);font-weight:500;font-size:18px;color:var(--text-dim);letter-spacing:0;">app</span> — logomark</h1>
+        <p class="logo-head-sub">Rolled back to the original PNG &mdash; the nodes live inside the letter, the gradient matches the icon. This page validates the mark across surfaces, scales, and contexts, and pins down one new rule: on light surfaces we set the mark on a dark tile rather than redrawing the glyph.</p>
+      </div>
+      <div class="logo-head-meta">
+        <span>PNG · <strong>128×128</strong> · transparent</span>
+        <span>Cyan gradient · two nodes</span>
+        <span>v3 · restored original</span>
+      </div>
+    </header>
+
+    <div class="rollback">
+      <span class="rollback-tag">rollback</span>
+      <div>
+        <strong>Restored the original mark.</strong> The redrawn SVG version was breaking the concept: the nodes came loose from the letter and read as stubs, and the gradient lost its depth. The original PNG stays untouched. Anything we still need to fix, we solve with usage rules &mdash; not by editing the glyph.
+      </div>
+    </div>
+
+    <!-- 01 — Hero -->
+    <section>
+      <div class="sec-label">
+        <span class="sec-num">01</span>
+        <span class="sec-title">Hero</span>
+        <span class="sec-desc">The mark as it is &mdash; breath, halo, grid</span>
+      </div>
+      <div class="hero-wrap">
+        <div class="hero-stage">
+          <div class="hero-inner">
+            <div class="hero-halo"></div>
+            <img src="assets/icon128.png" alt="keensense logomark"/>
+          </div>
+          <div class="hero-corner"><strong>keensense</strong> · a keen sense for price</div>
+          <div class="hero-corner-2">01 · HERO</div>
+        </div>
+        <aside class="hero-info">
+          <div class="info-row">
+            <span class="info-key">Glyph</span>
+            <span class="info-val">A stylized &ldquo;S&rdquo; with two signal-nodes set into the counter-forms &mdash; one at the bend, one in the tail.</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">Palette</span>
+            <div class="chip-row">
+              <span class="chip"><span class="chip-dot" style="background:#14d1c3"></span>#14D1C3</span>
+              <span class="chip"><span class="chip-dot" style="background:#0ea5a0"></span>#0EA5A0</span>
+              <span class="chip"><span class="chip-dot" style="background:#5eead4"></span>glow</span>
+            </div>
+          </div>
+          <div class="info-row">
+            <span class="info-key">Meaning</span>
+            <span class="info-val">The sensation of a price in motion. The nodes inside the letter are the pulse of the item we are tracking.</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">Rules</span>
+            <span class="info-val">Do not redraw. Do not recolor the gradient. On light surfaces, set the mark on a dark tile (see &sect;03).</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 02 — Plaques -->
+    <section>
+      <div class="sec-label">
+        <span class="sec-num">02</span>
+        <span class="sec-title">Plaques</span>
+        <span class="sec-desc">The mark on approved surfaces</span>
+      </div>
+      <div class="plaques-grid">
+        <div>
+          <div class="plaque p-light"><img src="assets/icon128.png" alt=""/></div>
+          <div class="cell-label"><strong>Paper white</strong><span class="cell-label-sep">·</span>#FFFFFF<span class="cell-verdict warn">needs tile</span></div>
+        </div>
+        <div>
+          <div class="plaque p-paper"><img src="assets/icon128.png" alt=""/></div>
+          <div class="cell-label"><strong>Off-white</strong><span class="cell-label-sep">·</span>#F4F5F7<span class="cell-verdict warn">needs tile</span></div>
+        </div>
+        <div>
+          <div class="plaque p-dark"><img src="assets/icon128.png" alt=""/></div>
+          <div class="cell-label"><strong>Midnight</strong><span class="cell-label-sep">·</span>#0B0F15<span class="cell-verdict ok">ok</span></div>
+        </div>
+        <div>
+          <div class="plaque p-noir"><img src="assets/icon128.png" alt=""/></div>
+          <div class="cell-label"><strong>Pure black</strong><span class="cell-label-sep">·</span>#000<span class="cell-verdict ok">ok</span></div>
+        </div>
+        <div>
+          <div class="plaque p-cyan"><img src="assets/icon128.png" alt=""/></div>
+          <div class="cell-label"><strong>Brand cyan</strong><span class="cell-label-sep">·</span>gradient<span class="cell-verdict ok">ok</span></div>
+        </div>
+        <div>
+          <div class="plaque p-deep"><img src="assets/icon128.png" alt=""/></div>
+          <div class="cell-label"><strong>Deep slate</strong><span class="cell-label-sep">·</span>dashboard<span class="cell-verdict ok">ok</span></div>
+        </div>
+        <div>
+          <div class="plaque p-grid"><img src="assets/icon128.png" alt=""/></div>
+          <div class="cell-label"><strong>Grid</strong><span class="cell-label-sep">·</span>technical<span class="cell-verdict ok">ok</span></div>
+        </div>
+        <div>
+          <div class="plaque p-mesh"><img src="assets/icon128.png" alt=""/></div>
+          <div class="cell-label"><strong>Aurora</strong><span class="cell-label-sep">·</span>marketing<span class="cell-verdict ok">ok</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 — Light surface rule -->
+    <section>
+      <div class="sec-label">
+        <span class="sec-num">03</span>
+        <span class="sec-title">Light surface rule</span>
+        <span class="sec-desc">On light backgrounds the nodes drown. We do not change the mark &mdash; we seat it on a dark tile.</span>
+      </div>
+      <div class="light-rule">
+        <div>
+          <div class="rule-cell bad">
+            <div class="tile"><img src="assets/icon128.png" alt=""/></div>
+          </div>
+          <div class="cell-label"><strong>No tile</strong><span class="cell-label-sep">&middot;</span>nodes get lost<span class="cell-verdict warn">don't</span></div>
+        </div>
+        <div>
+          <div class="rule-cell">
+            <div class="tile t-dark"><img src="assets/icon128.png" alt=""/></div>
+          </div>
+          <div class="cell-label"><strong>Midnight tile</strong><span class="cell-label-sep">·</span>#0B0F15<span class="cell-verdict ok">do</span></div>
+        </div>
+        <div>
+          <div class="rule-cell">
+            <div class="tile t-deep"><img src="assets/icon128.png" alt=""/></div>
+          </div>
+          <div class="cell-label"><strong>Deep slate tile</strong><span class="cell-label-sep">·</span>app-icon<span class="cell-verdict ok">do</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 — Motion -->
+    <section>
+      <div class="sec-label">
+        <span class="sec-num">04</span>
+        <span class="sec-title">In motion</span>
+        <span class="sec-desc">Loops for splash, loading, and live status</span>
+      </div>
+      <div class="anim-grid">
+        <div>
+          <div class="anim-cell anim-a">
+            <div class="anim-a-halo"></div>
+            <img src="assets/icon128.png" alt=""/>
+          </div>
+          <div class="cell-label"><strong>Breathe</strong><span class="cell-label-sep">·</span>splash</div>
+        </div>
+        <div>
+          <div class="anim-cell anim-b">
+            <div class="anim-ring"></div>
+            <div class="anim-ring"></div>
+            <div class="anim-ring"></div>
+            <img src="assets/icon128.png" alt=""/>
+          </div>
+          <div class="cell-label"><strong>Pulse</strong><span class="cell-label-sep">·</span>checking</div>
+        </div>
+        <div>
+          <div class="anim-cell anim-c">
+            <img src="assets/icon128.png" alt=""/>
+            <div class="anim-signal-track">
+              <span class="anim-signal"></span>
+              <span class="anim-signal s2"></span>
+            </div>
+          </div>
+          <div class="cell-label"><strong>Signal</strong><span class="cell-label-sep">·</span>data in flight</div>
+        </div>
+        <div>
+          <div class="anim-cell anim-d">
+            <img src="assets/icon128.png" alt=""/>
+            <div class="anim-scan"></div>
+          </div>
+          <div class="cell-label"><strong>Scan</strong><span class="cell-label-sep">·</span>detecting</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 — Scale -->
+    <section>
+      <div class="sec-label">
+        <span class="sec-num">05</span>
+        <span class="sec-title">Scale</span>
+        <span class="sec-desc">16px favicon → 192px hero</span>
+      </div>
+      <div class="scale-shell">
+        <div class="scale-row">
+          <div class="scale-item"><div class="scale-img-wrap"><img src="assets/icon128.png" width="16" height="16" alt=""/></div><div class="scale-label"><strong>16</strong> · favicon</div></div>
+          <div class="scale-item"><div class="scale-img-wrap"><img src="assets/icon128.png" width="20" height="20" alt=""/></div><div class="scale-label"><strong>20</strong> · chip</div></div>
+          <div class="scale-item"><div class="scale-img-wrap"><img src="assets/icon128.png" width="24" height="24" alt=""/></div><div class="scale-label"><strong>24</strong> · toolbar</div></div>
+          <div class="scale-item"><div class="scale-img-wrap"><img src="assets/icon128.png" width="32" height="32" alt=""/></div><div class="scale-label"><strong>32</strong> · UI</div></div>
+          <div class="scale-item"><div class="scale-img-wrap"><img src="assets/icon48.png" width="48" height="48" alt=""/></div><div class="scale-label"><strong>48</strong> · tile</div></div>
+          <div class="scale-item"><div class="scale-img-wrap"><img src="assets/icon128.png" width="96" height="96" alt=""/></div><div class="scale-label"><strong>96</strong> · app</div></div>
+          <div class="scale-item"><div class="scale-img-wrap"><img src="assets/icon128.png" width="128" height="128" alt=""/></div><div class="scale-label"><strong>128</strong> · store</div></div>
+          <div class="scale-item"><div class="scale-img-wrap"><img src="assets/icon128.png" width="192" height="192" alt=""/></div><div class="scale-label"><strong>192</strong> · hero</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 — Context -->
+    <section>
+      <div class="sec-label">
+        <span class="sec-num">06</span>
+        <span class="sec-title">In context</span>
+        <span class="sec-desc">Where the mark actually has to work</span>
+      </div>
+      <div class="ctx-grid">
+        <div class="ctx-cell">
+          <div class="ctx-cell-stage" style="background: linear-gradient(180deg,#2a2f3a,#1a1f2b); padding:0; align-items:flex-end;">
+            <div class="ctx-browser-tabs">
+              <div class="ctx-tab"><img src="assets/icon128.png" alt=""/>keensense · Dashboard</div>
+              <div class="ctx-tab" style="background:transparent;color:#6b7280">Bazaar · XM5</div>
+            </div>
+          </div>
+          <div class="ctx-cell-foot">A · Browser tab — 14px favicon</div>
+        </div>
+        <div class="ctx-cell">
+          <div class="ctx-wallpaper">
+            <div class="ctx-dock">
+              <div class="ctx-dock-item" style="background:linear-gradient(145deg,#007AFF,#0051D5)"></div>
+              <div class="ctx-dock-item" style="background:#000"></div>
+              <div class="ctx-dock-item big"><img src="assets/icon128.png" alt=""/></div>
+              <div class="ctx-dock-item" style="background:linear-gradient(145deg,#34D399,#059669)"></div>
+              <div class="ctx-dock-item" style="background:linear-gradient(145deg,#F97316,#EA580C)"></div>
+            </div>
+          </div>
+          <div class="ctx-cell-foot">B · Dock / launcher — 60px</div>
+        </div>
+        <div class="ctx-cell">
+          <div class="ctx-cell-stage" style="background: linear-gradient(145deg,#e5e7eb,#cbd5e1);">
+            <div class="ctx-toolbar">
+              <div class="ctx-toolbar-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="12 2 15 8 22 9 17 14 18 21 12 17 6 21 7 14 2 9 9 8"/></svg></div>
+              <div class="ctx-toolbar-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/></svg></div>
+              <div class="ctx-toolbar-btn active"><img src="assets/icon128.png" alt=""/></div>
+              <div class="ctx-toolbar-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/></svg></div>
+            </div>
+          </div>
+          <div class="ctx-cell-foot">C &middot; Toolbar &mdash; on a dark tile (&sect;03)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 — Lockups -->
+    <section>
+      <div class="sec-label">
+        <span class="sec-num">07</span>
+        <span class="sec-title">Lockups</span>
+        <span class="sec-desc">Mark + wordmark</span>
+      </div>
+      <div class="lockup-grid">
+        <div class="lockup-cell">
+          <span class="lockup-cell-tag">A · Horizontal</span>
+          <div class="lockup-horiz">
+            <img src="assets/icon128.png" alt=""/>
+            <div class="lockup-word-group">
+              <span class="lockup-word" style="font-size:30px;">keensense<span style="color:var(--accent-strong);font-weight:600;">.</span><span style="font-family:var(--font-mono);font-weight:500;font-size:13px;color:var(--text-dim);letter-spacing:0;vertical-align:2px;">app</span></span>
+              <span class="lockup-sub">A keen sense for price</span>
+            </div>
+          </div>
+        </div>
+        <div class="lockup-cell">
+          <span class="lockup-cell-tag">B · Stacked</span>
+          <div class="lockup-stack">
+            <img src="assets/icon128.png" alt=""/>
+            <div>
+              <div class="lockup-word">keensense</div>
+              <div class="lockup-sub">Browser extension</div>
+            </div>
+          </div>
+        </div>
+        <div class="lockup-cell">
+          <span class="lockup-cell-tag">C · Inline</span>
+          <div class="lockup-word-only">
+            <span class="word-rest" style="font-size:30px;">keen</span>
+            <img src="assets/icon128.png" alt=""/>
+            <span class="word-rest" style="font-size:30px;">ense</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <nav class="logo-foot-nav">
+      <div style="font-size: 12.5px; color: var(--text-muted);">Original mark restored &middot; toggle theme &darr;</div>
+      <div style="display:flex;gap:8px">
+        <a href="popup.html">Popup →</a>
+        <a href="dashboard.html">Dashboard →</a>
+      </div>
+    </nav>
+  </main>
+
+  <aside id="tweaks" class="tweaks-panel">
+    <div class="tweaks-head"><span class="tweaks-title">Tweaks</span><span style="font-size:10px;color:var(--text-dim);">toggle via toolbar</span></div>
+    <div class="tweaks-row">
+      <span class="tweaks-label">Theme</span>
+      <div class="seg" id="theme-seg">
+        <button class="seg-btn" data-theme="light">Light</button>
+        <button class="seg-btn" data-theme="dark">Dark</button>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{"theme":"dark"}/*EDITMODE-END*/;
+    function applyTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      document.querySelectorAll('#theme-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === t));
+    }
+    document.querySelectorAll('#theme-seg .seg-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        applyTheme(b.dataset.theme);
+        window.parent.postMessage({ type:'__edit_mode_set_keys', edits:{ theme: b.dataset.theme } }, '*');
+      });
+    });
+    applyTheme(TWEAK_DEFAULTS.theme);
+    window.addEventListener('message', (ev) => {
+      const d = ev.data || {};
+      if (d.type === '__activate_edit_mode') document.getElementById('tweaks').classList.add('active');
+      if (d.type === '__deactivate_edit_mode') document.getElementById('tweaks').classList.remove('active');
+    });
+    window.parent.postMessage({ type:'__edit_mode_available' }, '*');
+  </script>
+</body>
+</html>

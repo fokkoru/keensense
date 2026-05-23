@@ -1,0 +1,193 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const storageMock = vi.hoisted(() => ({
+  getLlmSettings: vi.fn(),
+}));
+
+const chromeAiMock = vi.hoisted(() => ({
+  isChromeAiAvailable: vi.fn(),
+  extractViaChromeAi: vi.fn(),
+}));
+
+vi.mock('./storage', () => storageMock);
+vi.mock('./chrome-ai', () => chromeAiMock);
+
+import { runExtraction } from './extraction-pipeline';
+
+function htmlWithMicrodataPrice(priceText: string, lang = 'en-US'): string {
+  return `<!DOCTYPE html><html lang="${lang}"><body>
+    <div itemscope itemtype="https://schema.org/Product">
+      <span itemprop="name">Widget</span>
+      <span itemprop="price">${priceText}</span>
+    </div>
+  </body></html>`;
+}
+
+describe('runExtraction — currency inference at response boundary', () => {
+  beforeEach(() => {
+    storageMock.getLlmSettings.mockResolvedValue({
+      llmEnabled: false,
+      provider: 'openai',
+      apiKey: '',
+      model: 'gpt-4.1-nano',
+      chromeAiEnabled: false,
+    });
+    chromeAiMock.isChromeAiAvailable.mockResolvedValue(false);
+  });
+
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('infers USD on microdata price with $ symbol and en-US locale', async () => {
+    // Arrange
+    const html = htmlWithMicrodataPrice('$3.48', 'en-US');
+
+    // Act
+    const response = await runExtraction({ url: 'https://example.com/p/1', html });
+
+    // Assert — top-level currency is inferred
+    expect(response.price).toBe('$3.48');
+    expect(response.currency).toBe('USD');
+
+    // Diagnostic preservation: the microdata attempt's currency is still null
+    const microdataAttempt = response.attempts.find((a) => a.method === 'microdata');
+    expect(microdataAttempt).toBeDefined();
+    expect(microdataAttempt!.currency).toBeNull();
+  });
+
+  it('infers EUR for unambiguous € symbol regardless of locale', async () => {
+    // Arrange
+    const html = `<!DOCTYPE html><html lang="fr-FR"><body>
+      <div itemscope itemtype="https://schema.org/Product">
+        <span itemprop="name">Widget</span>
+        <span itemprop="price">€12.99</span>
+      </div>
+    </body></html>`;
+
+    // Act
+    const response = await runExtraction({ url: 'https://example.com/p/1', html });
+
+    // Assert
+    expect(response.price).toBe('€12.99');
+    expect(response.currency).toBe('EUR');
+  });
+
+  it('does not override an existing currency when one was already extracted', async () => {
+    // Arrange — JSON-LD with explicit priceCurrency wins
+    const html = `<!DOCTYPE html><html lang="en-CA"><head>
+      <script type="application/ld+json">
+        {"@type":"Product","offers":{"price":"5.50","priceCurrency":"USD"}}
+      </script>
+    </head><body></body></html>`;
+
+    // Act
+    const response = await runExtraction({ url: 'https://example.com/p/1', html });
+
+    // Assert
+    expect(response.currency).toBe('USD');
+  });
+});
+
+describe('runExtraction — platform_data without variant context', () => {
+  beforeEach(() => {
+    storageMock.getLlmSettings.mockResolvedValue({
+      llmEnabled: false,
+      provider: 'openai',
+      apiKey: '',
+      model: 'gpt-4.1-nano',
+      chromeAiEnabled: false,
+    });
+    chromeAiMock.isChromeAiAvailable.mockResolvedValue(false);
+  });
+
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('Bazaar buy-box price is returned via platform_data when no variant context is provided', async () => {
+    // Arrange — Bazaar-style fixture with ASIN input and buy-box price scope
+    const html = `<!DOCTYPE html><html><body>
+      <input id="ASIN" value="B0C1Q937N1">
+      <div id="corePriceDisplay_desktop_feature_div">
+        <span class="a-price priceToPay"><span class="a-price-symbol">$</span><span class="a-offscreen">$179.99</span></span>
+      </div>
+    </body></html>`;
+
+    // Act
+    const response = await runExtraction({ url: 'https://www.bazaar.com/dp/B0C1Q937N1', html });
+
+    // Assert
+    expect(response.extractionMethod).toBe('platform_data');
+    expect(response.price).toBe('179.99');
+    expect(response.currency).toBe('USD');
+    const platformAttempt = response.attempts.find((a) => a.method === 'platform_data');
+    expect(platformAttempt).toBeDefined();
+    expect(platformAttempt!.rawData).toBe('default:bazaar');
+  });
+
+  it('Bazaar UK buy-box symbol £ is upgraded to GBP via inference', async () => {
+    // Arrange — Bazaar UK fixture: platform_data returns symbol "£" → finalize upgrades to GBP
+    const html = `<!DOCTYPE html><html lang="en-GB"><body>
+      <input id="ASIN" value="B0AAAAAAAA">
+      <div id="corePriceDisplay_desktop_feature_div">
+        <span class="a-price priceToPay"><span class="a-price-symbol">£</span><span class="a-offscreen">£24.99</span></span>
+      </div>
+    </body></html>`;
+
+    // Act
+    const response = await runExtraction({ url: 'https://www.bazaar.co.uk/dp/B0AAAAAAAA', html });
+
+    // Assert
+    expect(response.extractionMethod).toBe('platform_data');
+    expect(response.price).toBe('24.99');
+    expect(response.currency).toBe('GBP');
+  });
+
+  it('Shopify with structured JSON-LD and no variant context falls through to schema_jsonld', async () => {
+    // Arrange — Shopify-fingerprinted page with JSON-LD, no variantId/variantAttributes
+    const html = `<!DOCTYPE html><html><head>
+      <link href="https://cdn.shopify.com/s/files/theme.css" rel="stylesheet">
+      <script type="application/ld+json">
+        {"@type":"Product","name":"Widget","offers":{"price":"42.00","priceCurrency":"USD"}}
+      </script>
+    </head><body></body></html>`;
+
+    // Act
+    const response = await runExtraction({
+      url: 'https://shop.example.com/products/widget',
+      html,
+    });
+
+    // Assert — Shopify returns null for no-variant Tier 1, structured wins
+    expect(response.extractionMethod).toBe('schema_jsonld');
+    expect(response.price).toBe('42.00');
+    expect(response.currency).toBe('USD');
+  });
+
+  it('Shopify with variantId still uses platform_data (regression guard)', async () => {
+    // Arrange — Shopify with embedded product JSON, variantId matches one variant
+    const productPayload = {
+      variants: [
+        { id: 12345, price: '4200' },
+        { id: 99999, price: '5500' },
+      ],
+      currency: 'USD',
+    };
+    const html = `<!DOCTYPE html><html><head>
+      <link href="https://cdn.shopify.com/s/files/theme.css" rel="stylesheet">
+      <script type="application/json">${JSON.stringify(productPayload)}</script>
+    </head><body></body></html>`;
+
+    // Act
+    const response = await runExtraction({
+      url: 'https://shop.example.com/products/widget',
+      html,
+      variantId: '12345',
+    });
+
+    // Assert
+    expect(response.extractionMethod).toBe('platform_data');
+    expect(response.price).toBe('42');
+  });
+});

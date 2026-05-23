@@ -1,0 +1,181 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+KeenSense is a Chrome/Firefox/Edge/Safari extension (Manifest V3) that tracks product prices across any website. Local-first — all data stays in `chrome.storage.local`.
+
+## Build Commands
+
+Use the `Makefile` from the repo root, or run `npm` scripts directly from `extension/`.
+
+| Task | Make (repo root) | Direct (`extension/`) |
+| --- | --- | --- |
+| Production build (Chrome + Firefox + Edge + Safari) | `make build` | `npm run build` |
+| Dev build with watch (Chrome) | `make watch` | `npm run watch` |
+| Dev build with watch (Firefox) | `make watch-firefox` | `npm run watch:firefox` |
+| Dev build with watch (Edge) | `make watch-edge` | `npm run watch:edge` |
+| Dev build with watch (Safari) | `make watch-safari` | `npm run watch:safari` |
+| Generate Xcode project (Safari) | `make safari-xcode` | — |
+| Lint | `make lint` | `npm run lint` |
+| Lint + autofix | `make lint-fix` | `npm run lint:fix` |
+| Format | `make format` | `npm run format` |
+| Format check | `make format-check` | `npm run format:check` |
+| Tests | `make test` | `npm test` (== `vitest run`) |
+| Tests (watch) | `make test-watch` | `npm run test:watch` |
+| Format + lint:fix | `make fix-all` | `npm run format && npm run lint:fix` |
+| Install deps | `make install` | `npm install` |
+| Clean `dist/` | `make clean` | — |
+
+Build output:
+- `extension/dist/chrome/` — Load as unpacked extension in `chrome://extensions`
+- `extension/dist/firefox/` — Load as temporary extension in `about:debugging`
+- `extension/dist/edge/` — Load as unpacked extension in `edge://extensions`
+- `extension/dist/safari/` — Input to `safari-web-extension-converter` for Xcode project
+
+## Architecture
+
+### Build System
+
+esbuild bundles TypeScript/TSX with two output formats:
+- **ESM** — service worker (Chrome/Edge), offscreen document (Chrome/Edge), popup, dashboard
+- **IIFE** — content script, Firefox/Safari background event page
+
+Static assets (`static/`) are copied into `dist/{chrome,firefox,edge,safari}/` before bundling. Manifests are merged from `manifest.base.json` + platform overlay (`manifest.chrome.json`, `manifest.firefox.json`, `manifest.edge.json`, or `manifest.safari.json`).
+
+### Extension Components
+
+**Background Core** (`src/background/background-core.ts`) — Central coordinator. Handles all message routing, product CRUD, scheduled price checks via `chrome.alarms` (hourly), price drop notifications. Platform-agnostic — receives a `PlatformAdapter` via `registerBackground()`.
+
+**Chrome Service Worker** (`src/background/service-worker.ts`) — Thin Chrome adapter. Manages the offscreen document lifecycle and delegates scraping via `chrome.runtime.sendMessage`.
+
+**Event Page Background** (`src/background/background-document.ts`) — Shared background entry for Firefox and Safari. Both use a non-persistent event page with direct DOMParser access. Delegates extraction to the shared pipeline (no offscreen document needed).
+
+**Content Script** (`src/content/content.ts`) — Injected into the active tab on demand. First attempts structured price extraction (JSON-LD → Open Graph → Microdata). If a price is auto-detected, shows a confirmation banner. Otherwise, enters a visual element picker mode where the user clicks on the price element.
+
+**Offscreen Document** (`src/offscreen/offscreen.ts`) — Fetches product HTML and parses it with DOMParser. Runs all extraction methods with logging, falls back to CSS selector. Used for background price re-checks since service workers can't use DOMParser. Both `offscreen.ts` and `background-document.ts` are thin wrappers that delegate to `shared/extraction-pipeline.ts`.
+
+**Popup** (`src/popup/`) — Preact UI (360px) showing tracked products with price changes, refresh controls, and a "Track Price on This Page" button. Links to the dashboard for full management.
+
+**Dashboard** (`src/dashboard/`) — Full-page Preact UI with five tabs: Products (full product management with search/filter), Lists, Stores (store profile cards with intelligence data, detail drill-down), Logs (extraction check logs), Settings. Hash-based routing (`#products`, `#stores`, `#logs`, `#settings`). The `DiagnosticsApp` and `Options` components are embedded via `embedded` prop. `chrome.runtime.openOptionsPage()` opens the dashboard at `#settings`.
+
+### Domain Layer
+
+`src/domain/` contains pure business rules — no `chrome.*` imports, no side effects, no I/O.
+
+- `constants.ts` — All numeric thresholds, TTLs, and caps (single source of truth)
+- `predicates.ts` — Named business rules as pure functions (price drop detection, notification eligibility, product state checks)
+- `product-status.ts` — Product status transition function (active/degraded/paused/error state machine)
+
+**Import rule**: `domain/` imports only from `shared/types.ts`. Nothing in `domain/` imports from `shared/storage.ts`, `background/`, `popup/`, or any `chrome.*` API.
+
+### Shared Modules
+
+- `shared/types.ts` — Core types: `TrackedProduct`, `ExtractionMethod`, `CheckLogEntry`
+- `shared/messages.ts` — Message type constants and typed message interfaces
+- `shared/storage.ts` — `chrome.storage.local` CRUD wrappers for products and check logs. All RMW writers are split into public locked entries (wrapped in `withStorageLock`) and private `*Unlocked` bodies; composite writers (e.g. `removeProduct`) call only the unlocked helpers to avoid reentrancy deadlock. Quota-exceeded writes trigger a prune-on-overflow retry via `withQuotaGuard` + `shared/storage-prune.ts`.
+- `shared/storage-lock.ts` / `shared/storage-prune.ts` — Storage atomicity primitives (single global `navigator.locks` lock, quota-overflow pruner).
+- `shared/logger.ts` — `createLogger(module)` for structured logging; set `globalThis.KEENSENSE_LOG_LEVEL = 'debug'` from the SW console to surface debug-level entries.
+- `shared/extraction.ts` — Multi-method structured price extraction (JSON-LD, Open Graph, Microdata) with diagnostic logging via `extractWithLog()`
+- `shared/extraction-pipeline.ts` — Split into `runExtraction()` (extraction from pre-fetched HTML) and `runExtractionPipeline()` (fetch + extraction). Both Chrome offscreen and Firefox background route pre-fetched HTML (tab acquisition) to `runExtraction()` and network acquisition to `runExtractionPipeline()`.
+- `shared/price.ts` — Price parsing (handles US/European formats), currency detection, formatting, URL normalization
+- `shared/platforms/` — Pluggable platform registry. Each retailer is a `PlatformModule` exporting `id`, `displayName`, `detect`, `constraints`, and optional `detectVariantState` / `extractVariantPrice` / `readProductId` / `canonicalizeUrl` / `detectChallenge` hooks. Adding a platform = one new file + one entry in `platforms/index.ts`. `chrome.storage` carries platform IDs as opaque strings; unknown IDs self-heal via `findPlatform()`. Variant strategies (`platforms/variant-strategies/index.ts`) live as a curated static array, not a pluggable registry; adding a new one is a one-file change with no automatic discovery.
+- `shared/acquisition-policy.ts` — `computeAcquisitionPolicy()` combines three layered sources — platform constraints (static), per-domain learned signals (TTL'd), default — into a single `AcquisitionPolicy` consumed by `routeAcquisition`. `detectBotSignals()` runs the generic vendor matcher *and* the platform's `detectChallenge` hook; an HTTP 200 + challenge body now correctly flips `backgroundFetchBlocked`.
+- `background/store-intelligence.ts` — Three-tier store analysis engine (Tier 1: deterministic heuristics in service worker, Tier 2a/2b: Chrome AI in offscreen document). Produces `StoreIntelligence` cached on `StoreProfile.intelligence`
+- `shared/recipe-promotion.ts` — Domain recipe generalization from per-product DSL recipes (structural similarity, selector generalization, template fingerprinting)
+- `utils/selector.ts` — CSS selector generation from clicked elements (id → data-* → itemprop → class → nth-of-type path)
+
+### Acquisition Layers
+
+The check orchestrator (`src/background/check-orchestrator.ts`) routes each product check through up to three acquisition layers:
+
+1. **existing_tab** — If the product URL is already open in a browser tab, extract from the live DOM
+2. **network** — Fetch the page via HTTP in the offscreen document (Chrome) or event page (Firefox)
+3. **background_tab** — Open a new hidden tab, wait for page load, then extract
+
+Routing is driven by an `AcquisitionPolicy` (see `shared/acquisition-policy.ts`) computed from three layered sources:
+- **Platform** (static): a module with `acquisitionPreference: 'tab-first'` (e.g. large marketplaces) is always tab-first.
+- **Learned** (TTL'd per-domain): `backgroundFetchBlocked=true` (TTL: 24h) or `requiresJsForPrice=true` (TTL: 7d) escalates to tab-first.
+- **Default**: network-first with tab fallback.
+
+Tab budget per run: conservative (3/1), balanced (5/2), aggressive (8/4) for regular/variant checks. Tab-heavy marketplaces consume the budget more quickly — users with many such products may want the aggressive preset. Tab extraction uses a two-pass strategy: Pass 1 runs live-DOM extraction (structured data + CSS selector via `price-extractor.js`); Pass 2 captures `outerHTML` and routes through the full extraction engine.
+
+### Storage Discipline
+
+All writes to `chrome.storage.local` go through `shared/storage.ts` wrappers, which apply `withStorageLock` + `withQuotaGuard`. Internal cross-writer calls (e.g. `removeProduct` deleting recipes and check logs) call private `*Unlocked` helpers inside one lock acquisition — never the public locked entries — because `navigator.locks` is non-reentrant.
+
+The only sanctioned bypasses are: `popup/components/TrackedProductView.tsx` (writing the UI preference `keensense:popup:spark-range`), `shared/storage-prune.ts` (prune runs inside `withQuotaGuard`, must do bare writes), and `background/storage-migrations.ts` / `background-core.ts` (one-time migrations on install). Content-script reads of `storeProfiles` are allowed; writes must call `saveStoreProfile`.
+
+The default `historyRetentionDays` for new installs is 90 (down from 365). Existing users keep their stored value.
+
+### Data Flow
+
+1. User clicks "Track Price" → service worker injects content script
+2. Content script auto-detects price or lets user pick element → sends `ELEMENT_SELECTED` to service worker
+3. Service worker stores product in `chrome.storage.local`
+4. Hourly alarm triggers → check orchestrator routes each product through acquisition layers → extraction engine runs all methods on acquired HTML → updates storage → sends notification on price drop
+
+### Domain Technical Profiling
+
+`shared/site-profiler.ts` builds a `SiteTechnicalProfile` for each domain during extraction. Detects e-commerce platform via the `PlatformModule` registry (hosted-storefront, plugin-storefront, marketplace, etc. — extend by adding a module), JS framework (React, Vue, Angular, Next.js, Nuxt), CDN (Cloudflare, Akamai, Fastly, CloudFront), and bot protection. The bot-protection check combines a generic vendor matcher with each platform's `detectChallenge` hook, so vendor-specific challenge signatures live in their own module. Profiles are stored on `StoreProfile.technical` and drive acquisition routing. Profile flags have TTLs to prevent permanent stickiness from transient errors.
+
+### Price Extraction Priority
+
+Extraction methods are tried in order: Platform Data (variant extraction) → JSON-LD → Open Graph → Microdata → DSL Recipe → CSS Selector → Chrome AI → Cloud LLM. Each attempt is logged in `CheckLogEntry.attempts` with timing data for diagnostics. All acquisition paths (tab and network) feed into the same unified extraction engine.
+
+### Cross-Browser Support
+
+Chrome, Firefox, Edge, and Safari are built from shared source code via `esbuild.mjs`. The only platform divergence is in the background script:
+
+- **Chrome/Edge** uses a service worker (`service-worker.ts`) + offscreen document for DOMParser
+- **Firefox/Safari** uses an event page (`background-document.ts`) with direct DOMParser access
+- **Safari** has no `chrome.notifications` (uses badge counter fallback), no `chrome.tabGroups`. Wrapped in a native macOS app via `safari-web-extension-converter`.
+
+Both entry points call `registerBackground()` from `background-core.ts` with a platform-specific `PlatformAdapter`. The adapter interface has four methods: `openScrapeContext`, `closeScrapeContext`, `scrapePrice`, `enrichProduct`. Concurrent check runs are prevented via `navigator.locks` (auto-releases on service worker termination).
+
+Firefox minimum version: 140 (required because the manifest declares `browser_specific_settings.gecko.data_collection_permissions`, recognized only by Firefox 140+). Firefox for Android is not supported.
+
+Safari minimum version: 17.0. iOS is not supported.
+
+### Safari Setup
+
+Safari extensions must be wrapped in a native macOS app. After `make build` produces `dist/safari/`:
+
+1. Run `make safari-xcode SAFARI_BUNDLE_ID=com.yourorg.keensense` (requires macOS + Xcode 16+)
+2. Open the generated Xcode project
+3. Set your Apple Developer Team in Signing & Capabilities
+4. Build and run — Safari will prompt to enable the extension
+
+The Xcode project is a local build artifact — do not commit it to git. Re-run the converter when the manifest version changes.
+
+### Content Script Security
+
+Content script renders inside a Shadow DOM. Use DOM element construction (`createElement`, `textContent`, `appendChild`) — never `innerHTML` with interpolated values. Numeric values from `parsePrice()` formatted via `toFixed(2)` are safe but still prefer DOM construction.
+
+## CI
+
+`.github/workflows/ci.yml` runs on push to `main` and on pull requests: `npm ci`, `npm run lint`, `npm run format:check`, `npm test`, `npm run build`, and `bash scripts/check-platform-invariants.sh`. Run the same locally with:
+
+```
+make lint && make format-check && make test && make build && bash extension/scripts/check-platform-invariants.sh
+```
+
+## CSS Conventions
+
+Four CSS files in `static/`: `theme.css` (design tokens), `shared.css` (badges, tags, trust signals — shared across popup/dashboard), `popup.css` (popup-only), `dashboard.css` (dashboard-only). Use CSS classes from these files — do not use inline style overrides for sizing/spacing on shared components. Badge size modifier: `.trust-badge-sm` (11px). When adding new UI elements, define CSS classes in the appropriate file first.
+
+## Design Workspace
+
+`design/` contains design references — HTML palette/logo studies, JSX component mockups (loaded via React CDN), and reference CSS under `design/styles/`. Not part of the extension build and not imported by any build script. Do not confuse `design/styles/*.css` (mockup input) with `extension/static/*.css` (shipped). Treat `design/` as read-only inspiration unless the user explicitly asks to update it.
+
+## Tech Stack
+
+- **TypeScript** (strict mode, ES2022 target)
+- **Preact** with JSX (`jsxImportSource: preact`)
+- **esbuild** for bundling
+- **Chrome Extension Manifest V3** APIs
+- **Prettier** configured (`.prettierrc`) — auto-formats TypeScript/TSX
+- **Firefox Extension Manifest V3** (event page, Firefox 140+)
+- **Edge Extension Manifest V3** (service worker, Edge 120+)
+- **Safari Extension Manifest V3** (event page, Safari 17+, macOS only)

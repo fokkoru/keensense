@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<title>keensense · Palette — Toxic Mint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles/theme.css"/>
+<style>
+  body {
+    padding: 48px 56px 120px;
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+
+  /* ——— Head ——— */
+  .head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: var(--font-sans);
+    font-size: 12px; font-weight: 500;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+  }
+  .kicker::before { content: ''; width: 28px; height: 1px; background: var(--border-strong); }
+  .kicker .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+  }
+  h1 {
+    font-size: 56px; font-weight: 800; letter-spacing: -0.035em;
+    line-height: 0.95; margin: 0 0 14px;
+  }
+  h1 em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--sense-mint-hi) 0%, var(--sense-cyan) 55%, var(--sense-mint-lo) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lede {
+    font-size: 16px; color: var(--text-muted); max-width: 640px;
+    line-height: 1.55; margin: 0;
+  }
+  .status {
+    display: flex; flex-direction: column; gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 11px; color: var(--text-dim);
+    letter-spacing: 0.06em; text-align: right;
+  }
+  .status b { color: var(--text); font-weight: 600; }
+  .status .final {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 8px; border-radius: 999px;
+    background: var(--green-bg); color: var(--green-strong);
+    border: 1px solid var(--green-border);
+    text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;
+    align-self: flex-end;
+    margin-bottom: 4px;
+  }
+  .status .final::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--green-strong); }
+
+  /* ——— Section label ——— */
+  .sec-label {
+    display: flex; align-items: baseline; gap: 12px;
+    margin-bottom: 14px;
+  }
+  .sec-num {
+    font-family: var(--font-mono);
+    font-size: 11px; color: var(--text-dim); letter-spacing: 0.14em;
+  }
+  .sec-title { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .sec-desc { font-size: 12.5px; color: var(--text-muted); }
+
+  /* ——— Palette strip ——— */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow-md);
+  }
+
+  .swatches {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr 1fr;
+    gap: 0;
+  }
+  .sw {
+    aspect-ratio: 1.4 / 1;
+    padding: 18px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    border-right: 1px solid rgba(255,255,255,0.12);
+    position: relative;
+  }
+  .sw:last-child { border-right: none; }
+  .sw-role {
+    font-family: var(--font-mono);
+    font-size: 10px; font-weight: 600; letter-spacing: 0.14em;
+    text-transform: uppercase; opacity: 0.75;
+  }
+  .sw-hex {
+    font-family: var(--font-mono);
+    font-size: 13px; font-weight: 600; letter-spacing: 0.02em;
+  }
+  .sw-desc {
+    font-size: 11.5px; font-weight: 500; line-height: 1.35; opacity: 0.78;
+  }
+  .sw.primary   { background: var(--sense-cyan);     color: #062018; grid-column: span 1; }
+  .sw.mint-hi   { background: var(--sense-mint-hi);  color: #062018; }
+  .sw.mint-lo   { background: var(--sense-mint-lo);  color: #062018; }
+  .sw.hot       { background: var(--hot);            color: #fff; }
+  .sw.navy      { background: #060B1F;               color: var(--sense-mint-hi); }
+  .sw.surface   { background: #F2FAF7;               color: #062018; border: 1px solid var(--border); }
+
+  /* ——— Grid of contexts ——— */
+  .contexts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  @media (max-width: 1100px) { .contexts { grid-template-columns: 1fr; } }
+
+  .ctx {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .ctx-head {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .ctx-head-title { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+  .ctx-head-tag {
+    font-family: var(--font-mono);
+    font-size: 10px; color: var(--text-dim);
+    letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .ctx-stage {
+    flex: 1;
+    padding: 28px;
+    display: grid; place-items: center;
+    background: var(--surface-raised);
+    min-height: 280px;
+  }
+  .ctx-stage.dark {
+    background: radial-gradient(ellipse at center, #0E1530 0%, #060B1F 70%);
+  }
+
+  /* Logo stage */
+  .logo-chip {
+    width: 120px; height: 120px;
+    border-radius: 28px;
+    background: #060B1F;
+    display: grid; place-items: center;
+    box-shadow: 0 14px 40px -10px rgba(20, 209, 195, 0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+    position: relative;
+    overflow: hidden;
+  }
+  .logo-chip::before {
+    content: '';
+    position: absolute; inset: -30%;
+    background: radial-gradient(circle at 30% 30%, rgba(94, 234, 212, 0.5), transparent 50%);
+    filter: blur(20px);
+  }
+  .logo-chip svg { width: 72px; height: 72px; position: relative; z-index: 1; }
+
+  /* Popup */
+  .popup {
+    width: 100%; max-width: 300px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: var(--shadow-popup);
+    overflow: hidden;
+  }
+  .popup-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .popup-mark {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: #060B1F;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .popup-mark svg { width: 18px; height: 18px; }
+  .popup-name { font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em; }
+  .popup-sub { font-size: 10.5px; color: var(--text-muted); margin-top: 1px; font-family: var(--font-mono); }
+  .popup-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .popup-hero {
+    background: var(--green-bg);
+    border: 1px solid var(--green-border);
+    border-radius: 10px;
+    padding: 11px 12px;
+    position: relative;
+  }
+  .popup-price-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .popup-price {
+    font-size: 24px; font-weight: 800; letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums; line-height: 1;
+  }
+  .popup-delta {
+    display: inline-flex; align-items: center; gap: 2px;
+    padding: 2px 6px; border-radius: 5px;
+    font-family: var(--font-mono);
+    font-size: 10px; font-weight: 700;
+    background: var(--green-strong); color: #062018;
+    font-variant-numeric: tabular-nums;
+  }
+  .popup-was {
+    font-family: var(--font-mono);
+    font-size: 11px; color: var(--text-dim); text-decoration: line-through;
+  }
+  .popup-chips { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 10px; font-weight: 600;
+    padding: 2.5px 7px; border-radius: 5px;
+    letter-spacing: 0.02em;
+  }
+  .chip.in { background: var(--green-bg); color: var(--green-strong); }
+  .chip.in .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green-strong); }
+  .chip.low { background: var(--hot-bg); color: var(--hot-strong); }
+  .popup-alert {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-radius: 7px;
+    background: var(--hot-bg); border: 1px solid var(--hot-border);
+    color: var(--hot-strong);
+    font-size: 11px; font-weight: 500;
+  }
+  .popup-alert b { color: var(--hot-strong); font-weight: 700; }
+  .popup-cta {
+    padding: 10px 12px; border-radius: 8px;
+    background: var(--sense-cyan); color: #062018;
+    text-align: center;
+    font-size: 12px; font-weight: 700; letter-spacing: -0.005em;
+    border: none;
+    cursor: pointer;
+  }
+
+  /* Dashboard rows */
+  .dash {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    font-size: 11.5px;
+  }
+  .dash-head {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .dash-tabs { display: flex; gap: 14px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .dash-tab { color: var(--text-dim); padding-bottom: 4px; }
+  .dash-tab.active { color: var(--sense-cyan-strong); border-bottom: 1px solid var(--sense-cyan); }
+  .dash-count { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-dim); }
+  .dash-row {
+    display: grid;
+    grid-template-columns: 10px 1fr auto auto 52px;
+    align-items: center; gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .dash-row:last-child { border-bottom: none; }
+  .dash-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sense-cyan); justify-self: center; }
+  .dash-dot.muted { background: rgba(6, 32, 24, 0.22); }
+  .dash-name { font-weight: 600; font-size: 12px; letter-spacing: -0.005em; line-height: 1.2; }
+  .dash-name small { display: block; color: var(--text-muted); font-weight: 400; font-size: 10px; margin-top: 2px; font-family: var(--font-mono); }
+  .dash-price { font-family: var(--font-mono); font-weight: 700; font-size: 12px; color: var(--text); }
+  .dash-delta { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; }
+  .dash-delta.down { color: var(--green-strong); }
+  .dash-delta.up { color: var(--hot-strong); }
+  .dash-delta.flat { color: var(--text-dim); }
+  .dash-spark { width: 52px; height: 18px; }
+
+  /* ——— Token tables ——— */
+  .tokens-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 1100px) { .tokens-grid { grid-template-columns: 1fr; } }
+
+  .token-group {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .token-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: baseline; justify-content: space-between;
+  }
+  .token-head-title { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+  .token-head-mode {
+    font-family: var(--font-mono);
+    font-size: 10px; font-weight: 600;
+    padding: 3px 7px; border-radius: 4px;
+    background: var(--surface-raised); color: var(--text-muted);
+    letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .token-row {
+    display: grid;
+    grid-template-columns: 20px 1fr auto;
+    align-items: center; gap: 12px;
+    padding: 9px 18px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .token-row:last-child { border-bottom: none; }
+  .token-chip {
+    width: 18px; height: 18px; border-radius: 5px;
+    border: 1px solid rgba(0,0,0,0.08);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1);
+  }
+  .token-name { font-family: var(--font-mono); font-size: 11px; color: var(--text); letter-spacing: 0.01em; }
+  .token-name small { color: var(--text-dim); margin-left: 6px; font-size: 10.5px; }
+  .token-val { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); text-align: right; }
+
+  /* Tag swatches */
+  .tags-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+  }
+  .tag-sw {
+    display: flex; align-items: center; gap: 14px;
+    padding: 18px 20px;
+    border-right: 1px solid var(--border);
+  }
+  .tag-sw:last-child { border-right: none; }
+  .tag-chip {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: var(--c);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
+    flex-shrink: 0;
+  }
+  .tag-meta { display: flex; flex-direction: column; gap: 2px; }
+  .tag-name { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text); }
+  .tag-hex { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-dim); }
+  .tags-note {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-raised);
+    font-size: 11.5px; color: var(--text-muted); line-height: 1.5;
+  }
+  .tags-note code {
+    font-family: var(--font-mono); font-size: 10.5px;
+    background: var(--code-bg); padding: 1px 5px; border-radius: 3px;
+  }
+  @media (max-width: 800px) {
+    .tags-strip { grid-template-columns: repeat(2, 1fr); }
+    .tag-sw:nth-child(2) { border-right: none; }
+  }
+
+  /* Semantic strip */
+  .semantic {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  .semantic-row {
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .semantic-row .role {
+    font-family: var(--font-mono);
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.14em; text-transform: uppercase;
+  }
+  .semantic-row .desc { font-size: 12px; line-height: 1.4; }
+  .sem-savings { background: var(--green-bg); border-color: var(--green-border); color: var(--green-strong); }
+  .sem-urgency { background: var(--hot-bg);   border-color: var(--hot-border);   color: var(--hot-strong); }
+  .sem-brand   {
+    background: linear-gradient(135deg, rgba(94, 234, 212, 0.15), rgba(0, 255, 163, 0.1));
+    border-color: var(--sense-cyan);
+    color: #062018;
+  }
+
+  /* Footer */
+  .foot {
+    padding: 22px 28px;
+    background: #060B1F;
+    border-radius: 16px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 24px;
+    color: #E8FBF5;
+  }
+  .foot-label {
+    font-family: var(--font-mono);
+    font-size: 10px; color: var(--sense-mint-hi);
+    letter-spacing: 0.14em; text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .foot-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 4px; }
+  .foot-sub { font-size: 13px; color: rgba(232, 251, 245, 0.7); line-height: 1.5; max-width: 680px; }
+  .foot-code {
+    font-family: var(--font-mono); font-size: 11px;
+    padding: 8px 12px; border-radius: 8px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(94, 234, 212, 0.22);
+    color: var(--sense-mint-hi);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<!-- SVG symbol for mark -->
+<svg style="display:none">
+  <defs>
+    <linearGradient id="mint-grad" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%"  stop-color="#5EEAD4"/>
+      <stop offset="55%" stop-color="#14D1C3"/>
+      <stop offset="100%" stop-color="#00FFA3"/>
+    </linearGradient>
+  </defs>
+  <symbol id="mark" viewBox="0 0 128 128">
+    <path d="M 34 38 C 34 26, 48 22, 60 22 L 82 22 C 96 22, 100 30, 96 38 C 92 46, 82 48, 70 50 L 58 52 C 40 56, 28 68, 28 82 C 28 98, 42 108, 60 108 L 96 108"
+          fill="none" stroke="url(#mint-grad)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="96" cy="30" r="9" fill="#fff"/>
+    <circle cx="32" cy="98" r="9" fill="#fff"/>
+  </symbol>
+</svg>
+
+<main class="page">
+
+  <header class="head">
+    <div>
+      <div class="kicker"><span class="dot"></span>decision record · 02 · palette</div>
+      <h1>Why <em>Toxic&nbsp;Mint</em>.</h1>
+      <p class="lede">The reasoning behind the color decision — frozen, dated, for the record. Mint is savings, hot pink is everything-bad (urgency · warn · error · low-stock collapsed into one hue at varying opacities), deep navy is the canvas. Amber, violet and a separate red were considered and removed. <b>For current values</b>, see <code style="font-family:var(--font-mono);font-size:13px;background:var(--code-bg);padding:1px 6px;border-radius:4px;">styles/theme.css</code>; for the live reference, <a href="design-system.html" style="color:var(--accent-strong);text-decoration:underline;text-decoration-color:var(--accent-border);text-underline-offset:2px;">design-system.html →</a>.</p>
+    </div>
+    <div class="status">
+      <span class="final">Decided</span>
+      <span><b>2026</b> · toxic-mint</span>
+      <span>decision record</span>
+      <span>frozen</span>
+    </div>
+  </header>
+
+  <!-- 01 — Core palette strip -->
+  <section>
+    <div class="sec-label">
+      <span class="sec-num">01</span>
+      <span class="sec-title">Core palette</span>
+      <span class="sec-desc">Six values. Nothing else.</span>
+    </div>
+    <div class="card">
+      <div class="swatches">
+        <div class="sw primary">
+          <div class="sw-role">Primary</div>
+          <div>
+            <div class="sw-hex">#14D1C3</div>
+            <div class="sw-desc">keensense mint · brand mark, CTAs</div>
+          </div>
+        </div>
+        <div class="sw mint-hi">
+          <div class="sw-role">Mint hi</div>
+          <div class="sw-hex">#5EEAD4</div>
+        </div>
+        <div class="sw mint-lo">
+          <div class="sw-role">Mint lo</div>
+          <div class="sw-hex">#00FFA3</div>
+        </div>
+        <div class="sw hot">
+          <div class="sw-role">Hot</div>
+          <div class="sw-hex">#FF2E88</div>
+        </div>
+        <div class="sw navy">
+          <div class="sw-role">Navy</div>
+          <div class="sw-hex">#060B1F</div>
+        </div>
+        <div class="sw surface">
+          <div class="sw-role">Surface</div>
+          <div class="sw-hex">#F2FAF7</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 — Semantic meaning -->
+  <section>
+    <div class="sec-label">
+      <span class="sec-num">02</span>
+      <span class="sec-title">What each color means</span>
+      <span class="sec-desc">Two semantic roles. Everything else collapses into them.</span>
+    </div>
+    <div class="semantic">
+      <div class="semantic-row sem-savings">
+        <div class="role">Mint · savings</div>
+        <div class="desc">Price drops, lowest-in-N, money saved, positive delta, "ok" state. Mint <i>is</i> the deal.</div>
+      </div>
+      <div class="semantic-row sem-urgency">
+        <div class="role">Hot · urgency + warning + error</div>
+        <div class="desc">Price rose, alert fires, low stock, out of stock, failed check. One hue, different opacities — no separate amber/red.</div>
+      </div>
+      <div class="semantic-row sem-brand">
+        <div class="role">Navy · canvas</div>
+        <div class="desc">Logo plaque, dark mode bg, letterform contrast. Not for data.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02b — Utility tags -->
+  <section>
+    <div class="sec-label">
+      <span class="sec-num">02b</span>
+      <span class="sec-title">Utility · list tags</span>
+      <span class="sec-desc">Not brand colors — category identifiers for user lists</span>
+    </div>
+    <div class="card">
+      <div class="tags-strip">
+        <div class="tag-sw" style="--c:#14D1C3">
+          <div class="tag-chip"></div>
+          <div class="tag-meta">
+            <div class="tag-name">--tag-mint</div>
+            <div class="tag-hex">#14D1C3</div>
+          </div>
+        </div>
+        <div class="tag-sw" style="--c:#FF2E88">
+          <div class="tag-chip"></div>
+          <div class="tag-meta">
+            <div class="tag-name">--tag-hot</div>
+            <div class="tag-hex">#FF2E88</div>
+          </div>
+        </div>
+        <div class="tag-sw" style="--c:#F5C518">
+          <div class="tag-chip"></div>
+          <div class="tag-meta">
+            <div class="tag-name">--tag-gold</div>
+            <div class="tag-hex">#F5C518</div>
+          </div>
+        </div>
+        <div class="tag-sw" style="--c:#9B6BFF">
+          <div class="tag-chip"></div>
+          <div class="tag-meta">
+            <div class="tag-name">--tag-violet</div>
+            <div class="tag-hex">#9B6BFF</div>
+          </div>
+        </div>
+      </div>
+      <div class="tags-note">Used by <code>chip-list-inline</code>, <code>log-chip-list</code>, list cards. Two reuse the brand pair so a Mint-tagged list reads as "savings-coded". The other two are utility hues.</div>
+    </div>
+  </section>
+
+  <!-- 03 — Applied surfaces -->
+  <section>
+    <div class="sec-label">
+      <span class="sec-num">03</span>
+      <span class="sec-title">Applied</span>
+      <span class="sec-desc">The three places the palette has to work</span>
+    </div>
+    <div class="contexts">
+
+      <!-- Logo -->
+      <div class="ctx">
+        <div class="ctx-head">
+          <span class="ctx-head-title">Logo · plaque</span>
+          <span class="ctx-head-tag">128 · gradient</span>
+        </div>
+        <div class="ctx-stage dark">
+          <div class="logo-chip">
+            <svg><use href="#mark"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Popup -->
+      <div class="ctx">
+        <div class="ctx-head">
+          <span class="ctx-head-title">Popup · tracked drop</span>
+          <span class="ctx-head-tag">320w</span>
+        </div>
+        <div class="ctx-stage">
+          <div class="popup">
+            <div class="popup-head">
+              <div class="popup-mark"><svg style="width:18px;height:18px"><use href="#mark"/></svg></div>
+              <div>
+                <div class="popup-name">Sense</div>
+                <div class="popup-sub">48 tracked · 7 drops</div>
+              </div>
+            </div>
+            <div class="popup-body">
+              <div class="popup-hero">
+                <div class="popup-price-row">
+                  <span class="popup-price">$279</span>
+                  <span class="popup-delta">↓ 22%</span>
+                  <span class="popup-was">$357</span>
+                </div>
+                <div class="popup-chips">
+                  <span class="chip in"><span class="dot"></span>In stock</span>
+                  <span class="chip low">Lowest · 90d</span>
+                </div>
+              </div>
+              <div class="popup-alert">⚡ Lightning deal likely in <b>48h</b></div>
+              <button class="popup-cta">Open dashboard →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dashboard -->
+      <div class="ctx">
+        <div class="ctx-head">
+          <span class="ctx-head-title">Dashboard · rows</span>
+          <span class="ctx-head-tag">tracked</span>
+        </div>
+        <div class="ctx-stage">
+          <div class="dash">
+            <div class="dash-head">
+              <div class="dash-tabs">
+                <span class="dash-tab active">Products</span>
+                <span class="dash-tab">Stores</span>
+                <span class="dash-tab">Logs</span>
+              </div>
+              <span class="dash-count">48 tracked</span>
+            </div>
+            <div class="dash-row">
+              <div class="dash-dot"></div>
+              <div class="dash-name">Sony WH-1000XM5<small>bazaar · bestbuy · +1</small></div>
+              <div class="dash-price">$279</div>
+              <div class="dash-delta down">−22%</div>
+              <svg class="dash-spark" viewBox="0 0 52 18" preserveAspectRatio="none">
+                <polyline points="0,5 8,7 16,6 24,9 32,10 40,13 48,15 52,16" fill="none" stroke="#14D1C3" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="dash-row">
+              <div class="dash-dot muted"></div>
+              <div class="dash-name">Kindle Paperwhite<small>bazaar only</small></div>
+              <div class="dash-price">$149</div>
+              <div class="dash-delta flat">—</div>
+              <svg class="dash-spark" viewBox="0 0 52 18" preserveAspectRatio="none">
+                <polyline points="0,9 8,9 16,9 24,9 32,9 40,9 48,9 52,9" fill="none" stroke="rgba(6,32,24,0.2)" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="dash-row">
+              <div class="dash-dot"></div>
+              <div class="dash-name">iPad Air M2<small>apple · bazaar</small></div>
+              <div class="dash-price">$599</div>
+              <div class="dash-delta up">+4%</div>
+              <svg class="dash-spark" viewBox="0 0 52 18" preserveAspectRatio="none">
+                <polyline points="0,12 8,11 16,10 24,8 32,7 40,5 48,4 52,3" fill="none" stroke="#FF2E88" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 04 — Token reference -->
+  <section>
+    <div class="sec-label">
+      <span class="sec-num">04</span>
+      <span class="sec-title">Tokens</span>
+      <span class="sec-desc">Names to use in CSS. Everything else is derived.</span>
+    </div>
+    <div class="tokens-grid">
+
+      <div class="token-group">
+        <div class="token-head">
+          <span class="token-head-title">Brand + accents</span>
+          <span class="token-head-mode">theme-agnostic</span>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#14D1C3"></div>
+          <div class="token-name">--sense-cyan<small>brand mint · --green-strong · --accent</small></div>
+          <div class="token-val">#14D1C3</div>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#0FB8AC"></div>
+          <div class="token-name">--sense-cyan-strong<small>--green</small></div>
+          <div class="token-val">#0FB8AC</div>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#5EEAD4"></div>
+          <div class="token-name">--sense-mint-hi<small>gradient top · dark accent</small></div>
+          <div class="token-val">#5EEAD4</div>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#00FFA3"></div>
+          <div class="token-name">--sense-mint-lo<small>gradient bottom</small></div>
+          <div class="token-val">#00FFA3</div>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#FF2E88"></div>
+          <div class="token-name">--hot<small>urgency · --warn · rise</small></div>
+          <div class="token-val">#FF2E88</div>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#E01572"></div>
+          <div class="token-name">--hot-strong<small>--err · stock-out</small></div>
+          <div class="token-val">#E01572</div>
+        </div>
+      </div>
+
+      <div class="token-group">
+        <div class="token-head">
+          <span class="token-head-title">Surfaces · light / dark</span>
+          <span class="token-head-mode">re-mapped per theme</span>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#F5F8F7"></div>
+          <div class="token-name">--bg<small>light</small></div>
+          <div class="token-val">#F5F8F7</div>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#FFFFFF; border-color: rgba(0,0,0,0.15)"></div>
+          <div class="token-name">--surface<small>light</small></div>
+          <div class="token-val">#FFFFFF</div>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#060B1F"></div>
+          <div class="token-name">--bg<small>dark</small></div>
+          <div class="token-val">#060B1F</div>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#0E1530"></div>
+          <div class="token-name">--surface<small>dark</small></div>
+          <div class="token-val">#0E1530</div>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#062018"></div>
+          <div class="token-name">--text<small>light · ink</small></div>
+          <div class="token-val">#062018</div>
+        </div>
+        <div class="token-row">
+          <div class="token-chip" style="background:#E8FBF5; border-color: rgba(0,0,0,0.15)"></div>
+          <div class="token-name">--text<small>dark · mint-white</small></div>
+          <div class="token-val">#E8FBF5</div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="foot">
+    <div>
+      <div class="foot-label">Decision record · 02</div>
+      <div class="foot-title">This page explains the choice. It does not define it.</div>
+      <div class="foot-sub">Values live in <code style="font-family:var(--font-mono);background:rgba(94, 234, 212, 0.10);padding:1px 4px;border-radius:3px;color:var(--sense-mint-hi);">styles/theme.css</code>. The live reference is <code style="font-family:var(--font-mono);background:rgba(94, 234, 212, 0.10);padding:1px 4px;border-radius:3px;color:var(--sense-mint-hi);">design-system.html</code>. This file is frozen for context — if you want to know <i>why</i> the system landed on these colors, read on. If you want to <i>use</i> them, go to the reference.</div>
+    </div>
+    <code class="foot-code">decided · 2026 · toxic-mint</code>
+  </footer>
+
+</main>
+
+</body>
+</html>
