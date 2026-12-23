@@ -33,7 +33,7 @@
     <a href="https://github.com/fokkoru/keensense">Source</a>
   </nav>
   <h1>Privacy Policy</h1>
-  <p class="meta"><strong>Effective date</strong>: 2026-04-14 &middot; <strong>Extension version</strong>: 0.1.0</p>
+  <p class="meta"><strong>Effective date</strong>: 2026-12-22 &middot; <strong>Extension version</strong>: 0.1.0</p>
 
   <h2>Introduction</h2>
   <p>KeenSense is a browser extension that tracks product prices across retail websites. It is developed and maintained by fokko as a personal project. This privacy policy explains what data KeenSense accesses, how it is stored, and what network requests it makes.</p>
@@ -76,11 +76,11 @@
   <p>KeenSense can optionally use Chrome's built-in AI APIs (Gemini Nano) for price extraction when traditional methods fail. This processing runs entirely on your device. No data is sent to Google or any other service through this feature.</p>
 
   <h2>External LLM (Optional)</h2>
-  <p>If you choose to configure an OpenAI API key in Settings, KeenSense will send small HTML fragments from product pages to OpenAI's API (<code>api.openai.com</code>) using your key when other extraction methods fail. This feature is:</p>
+  <p>If you turn on AI extraction in Settings and add your OpenAI API key, KeenSense sends HTML from the product pages you track to OpenAI's API (<code>api.openai.com</code>) using your key. It does this once when you add a product, to read its details, and during price checks when other extraction methods fail. This feature is:</p>
   <ul>
     <li><strong>Off by default</strong> — you must explicitly enable it and provide your own API key</li>
     <li><strong>User-initiated</strong> — the developer does not receive this data and has no access to your API key</li>
-    <li><strong>Limited in scope</strong> — only small page fragments relevant to price extraction are sent, not full page content</li>
+    <li><strong>Limited in scope</strong> — only HTML from product pages you track is sent. KeenSense trims it first, but what remains can be most of the page's text</li>
   </ul>
   <p>The developer is not responsible for how OpenAI processes data sent via your API key. Refer to OpenAI's privacy policy for details.</p>
 
