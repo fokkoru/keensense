@@ -7,7 +7,6 @@ import type {
   ProductList,
 } from '../../shared/types';
 import { extractDomain } from '../../shared/price';
-import { MSG } from '../../shared/messages';
 import { hasDroppedBelowBaseline, isAtTargetPrice } from '../../domain/predicates';
 import {
   navigateHash,
@@ -22,6 +21,7 @@ import { FamilyCard } from './FamilyCard';
 import { SortMenu } from './SortMenu';
 import { sortProducts } from '../product-sort';
 import { groupByFamily } from '../family-grouping';
+import { requestSiteAccess } from '../request-site-access';
 
 interface ProductsPanelProps {
   products: TrackedProduct[];
@@ -121,23 +121,6 @@ export function ProductsPanel({
     };
   }, [products]);
 
-  function handleGrantPermission(product: TrackedProduct) {
-    let origin: string;
-    try {
-      origin = new URL(product.url).origin + '/*';
-    } catch {
-      return; // non-http URL — nothing to request
-    }
-    // Trigger a resume directly on grant: the onAdded listener covers out-of-band grants
-    // (chrome://extensions toggle) but does NOT fire when the origin was already granted.
-    void chrome.permissions
-      .request({ origins: [origin] })
-      .then((granted) => {
-        if (granted) void chrome.runtime.sendMessage({ type: MSG.RESUME_PERMITTED });
-      })
-      .catch(() => {});
-  }
-
   if (products.length === 0) {
     return (
       <div class="empty-state">
@@ -232,7 +215,7 @@ export function ProductsPanel({
                     onRemove={() => onRemove(p.id)}
                     onViewLogs={() => navigateHash('logs', { productId: p.id })}
                     onToggleList={(listId) => onToggleList(p.id, listId)}
-                    onGrantPermission={() => handleGrantPermission(p)}
+                    onGrantPermission={() => requestSiteAccess(p)}
                   />
                 );
               }
@@ -250,7 +233,7 @@ export function ProductsPanel({
                   onRemove={onRemove}
                   onViewLogs={(id) => navigateHash('logs', { productId: id })}
                   onToggleList={onToggleList}
-                  onGrantPermission={handleGrantPermission}
+                  onGrantPermission={requestSiteAccess}
                   onTrackAnotherVariant={(p) => chrome.tabs.create({ url: p.url, active: true })}
                 />
               );

@@ -11,6 +11,7 @@ import { DashboardProductRow } from './DashboardProductRow';
 import { navigateHash } from '../tabs';
 import { ColorSwatchPopover } from './ColorSwatchPopover';
 import { computeListCardStats } from './list-card-stats';
+import { requestSiteAccess } from '../request-site-access';
 
 const PALETTE = ['#ec4899', '#14b8a6', '#f97316', '#6366f1', '#00B377'] as const;
 
@@ -273,6 +274,7 @@ export function ListDetailPanel({
               onRemove={() => onRemove(p.id)}
               onViewLogs={() => navigateHash('logs', { productId: p.id })}
               onToggleList={(listId) => onToggleList(p.id, listId)}
+              onGrantPermission={() => requestSiteAccess(p)}
             />
           ))}
         </div>
