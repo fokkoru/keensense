@@ -239,6 +239,61 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     expect(result?.price).toBeCloseTo(54.74, 5);
   });
 
+  function buyBoxHtml(priceText: string): string {
+    return `<html><body><input id="ASIN" value="B0FRKK475P">
+       <div id="corePriceDisplay_desktop_feature_div">
+         <span class="a-price"><span class="a-offscreen">${priceText}</span></span>
+       </div></body></html>`;
+  }
+
+  it('parses a four-figure US price without 1000x truncation', () => {
+    // Arrange
+    const html = buyBoxHtml('$1,427.59');
+    const doc = makeDoc(html);
+
+    // Act
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined);
+
+    // Assert
+    expect(result?.price).toBe(1427.59);
+  });
+
+  it('parses a four-figure Canadian price without 1000x truncation', () => {
+    // Arrange
+    const html = buyBoxHtml('C$1,427.59');
+    const doc = makeDoc(html);
+
+    // Act
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined);
+
+    // Assert
+    expect(result?.price).toBe(1427.59);
+  });
+
+  it('parses a four-figure European-format price', () => {
+    // Arrange
+    const html = buyBoxHtml('1.299,99 €');
+    const doc = makeDoc(html);
+
+    // Act
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined);
+
+    // Assert
+    expect(result?.price).toBe(1299.99);
+  });
+
+  it('parses a sub-$1000 price unchanged', () => {
+    // Arrange
+    const html = buyBoxHtml('$24.99');
+    const doc = makeDoc(html);
+
+    // Act
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined);
+
+    // Assert
+    expect(result?.price).toBe(24.99);
+  });
+
   it('returns null when every .a-offscreen in every scope has empty text', () => {
     // Arrange — degeneracy guard: all matching spans exist but none have text
     const html = `

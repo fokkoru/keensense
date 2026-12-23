@@ -6,6 +6,7 @@ import {
   dropPercent,
   meetsDropThreshold,
   discountPercent,
+  isPlausibleDrop,
   hasMeaningfulHistory,
   isCheckable,
   isAvailable,
@@ -198,6 +199,46 @@ describe('discountPercent', () => {
 
   it('returns 0 when sale price exceeds list price', () => {
     expect(discountPercent(100, 120)).toBe(0);
+  });
+});
+
+// --- isPlausibleDrop ---
+
+describe('isPlausibleDrop', () => {
+  it('returns true for a drop exactly at the 98% cap', () => {
+    expect(isPlausibleDrop(100, 2)).toBe(true);
+  });
+
+  it('returns false for a drop just over the 98% cap', () => {
+    expect(isPlausibleDrop(100, 1.5)).toBe(false);
+  });
+
+  it('returns false for the 1000x parse-error class (623.99 → 1.44)', () => {
+    expect(isPlausibleDrop(623.99, 1.44)).toBe(false);
+  });
+
+  it('returns true for a modest realistic drop', () => {
+    expect(isPlausibleDrop(100, 70)).toBe(true);
+  });
+
+  it('returns true when prices are equal (not a drop — N/A)', () => {
+    expect(isPlausibleDrop(100, 100)).toBe(true);
+  });
+
+  it('returns true on a price increase (not a drop — N/A)', () => {
+    expect(isPlausibleDrop(100, 120)).toBe(true);
+  });
+
+  it('returns false for a zero old price', () => {
+    expect(isPlausibleDrop(0, 50)).toBe(false);
+  });
+
+  it('returns false for a zero new price', () => {
+    expect(isPlausibleDrop(100, 0)).toBe(false);
+  });
+
+  it('returns false for a negative new price', () => {
+    expect(isPlausibleDrop(100, -5)).toBe(false);
   });
 });
 
@@ -410,6 +451,11 @@ describe('shouldNotifyPriceDrop', () => {
     const settings = makeSettings({ priceDropThresholdPct: 5 });
     expect(shouldNotifyPriceDrop(100, 90, undefined, settings)).toBe(true);
   });
+
+  it('suppresses an implausible drop (1000x parse error) even above threshold', () => {
+    const settings = makeSettings({ priceDropThresholdPct: 5 });
+    expect(shouldNotifyPriceDrop(623.99, 1.44, 'in_stock', settings)).toBe(false);
+  });
 });
 
 // --- shouldFireStockNotification ---
@@ -449,19 +495,24 @@ describe('shouldFireStockNotification', () => {
 // --- shouldNotifyDiscount ---
 
 describe('shouldNotifyDiscount', () => {
-  it('returns true when both flags enabled', () => {
+  it('returns true for a plausible discount when both flags enabled', () => {
     const settings = makeSettings();
-    expect(shouldNotifyDiscount(settings)).toBe(true);
+    expect(shouldNotifyDiscount(settings, 100, 80)).toBe(true);
   });
 
   it('returns false when notifications disabled', () => {
     const settings = makeSettings({ enableNotifications: false });
-    expect(shouldNotifyDiscount(settings)).toBe(false);
+    expect(shouldNotifyDiscount(settings, 100, 80)).toBe(false);
   });
 
   it('returns false when discount notifications disabled', () => {
     const settings = makeSettings({ enableDiscountNotifications: false });
-    expect(shouldNotifyDiscount(settings)).toBe(false);
+    expect(shouldNotifyDiscount(settings, 100, 80)).toBe(false);
+  });
+
+  it('suppresses an implausible discount (1000x parse error)', () => {
+    const settings = makeSettings();
+    expect(shouldNotifyDiscount(settings, 623.99, 1.44)).toBe(false);
   });
 });
 

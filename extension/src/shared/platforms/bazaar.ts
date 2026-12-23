@@ -6,6 +6,7 @@ import type {
   ResponseInfo,
 } from './types';
 import type { VariantAction } from '../types';
+import { parsePrice } from '../price';
 
 const BAZAAR_TLDS = new Set([
   'com',
@@ -85,9 +86,8 @@ function extractVariantPrice(
   // current ASIN — defensively scope to the buy-box and ignore accessory rails.
   const buy = pickBuyBoxPrice(doc);
   if (!buy) return null;
-  const priceMatch = buy.text.replace(/[^\d.,]/g, '').replace(',', '.');
-  const price = parseFloat(priceMatch);
-  if (!Number.isFinite(price)) return null;
+  const price = parsePrice(buy.text);
+  if (price === null) return null;
 
   const availabilityText =
     doc.querySelector('#twisterAvailability, #availability')?.textContent ?? '';

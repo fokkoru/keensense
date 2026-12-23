@@ -28,7 +28,7 @@ import {
   saveEnrichment,
   getStoreProfile,
 } from '../shared/storage';
-import { parsePrice, formatPrice, extractDomain } from '../shared/price';
+import { parseMoney, formatPrice, extractDomain, type MoneyContext } from '../shared/price';
 import { normalizeAvailability } from '../shared/extraction';
 import {
   notifyStockChange,
@@ -82,6 +82,7 @@ interface CheckState {
   technicalProfile: SiteTechnicalProfile | undefined;
   domainRecipe: ExtractionRecipe | undefined;
   priceDelay: number | undefined;
+  priceFormat: 'us' | 'eu' | 'auto' | undefined;
   extractionParams: TabExtractionParams;
   acquisitionLayer: AcquisitionLayer;
   layersAttempted: AcquisitionLayer[];
@@ -107,6 +108,7 @@ async function prepareCheckState(
   const technicalProfile = existingProfile?.technical;
   const domainRecipe = existingProfile?.domainRecipe ?? undefined;
   const priceDelay = technicalProfile?.priceAppearanceDelayMs;
+  const priceFormat = existingProfile?.intelligence?.priceFormat;
 
   const extractionParams: TabExtractionParams = {
     url: product.url,
@@ -130,6 +132,7 @@ async function prepareCheckState(
     technicalProfile,
     domainRecipe,
     priceDelay,
+    priceFormat,
     extractionParams,
     acquisitionLayer: 'network',
     layersAttempted: [],
@@ -356,7 +359,8 @@ export function applyPriceObservation(
   draft: TrackedProduct,
   response: ScrapePriceResponse,
   settings: import('../shared/types').ExtensionSettings,
-  intents: NotificationIntent[]
+  intents: NotificationIntent[],
+  ctx: MoneyContext = {}
 ): number | null {
   if (response.error === 'http_404' || response.error === 'http_410') {
     const next = transitionProductState(draft, { type: 'page_not_found' });
@@ -392,7 +396,7 @@ export function applyPriceObservation(
     return null;
   }
 
-  if (response.price === null || parsePrice(response.price) === null) {
+  if (response.price === null || parseMoney(response.price, ctx).amount === null) {
     const rawStock = normalizeAvailability(response.availability ?? response.meta?.availability);
     const priceAbsentByDesign =
       rawStock === 'out_of_stock' ||
@@ -418,7 +422,7 @@ export function applyPriceObservation(
     return null;
   }
 
-  const newPrice = parsePrice(response.price);
+  const newPrice = parseMoney(response.price, ctx).amount;
   if (newPrice === null) {
     draft.consecutiveErrors++;
     draft.errorMessage = 'Could not parse price text';
@@ -541,12 +545,13 @@ export async function applyDiscountObservation(
   response: ScrapePriceResponse,
   newPrice: number | null,
   settings: import('../shared/types').ExtensionSettings,
-  intents: NotificationIntent[]
+  intents: NotificationIntent[],
+  ctx: MoneyContext = {}
 ): Promise<void> {
   const rawListPrice = response.listPrice ?? response.meta?.listPrice;
   if (!rawListPrice || newPrice === null) return;
 
-  const listPriceNum = parsePrice(rawListPrice);
+  const listPriceNum = parseMoney(rawListPrice, ctx).amount;
   if (listPriceNum === null || listPriceNum <= newPrice) return;
 
   const discountPct = discountPercent(listPriceNum, newPrice);
@@ -560,7 +565,7 @@ export async function applyDiscountObservation(
     enrichedAt: Date.now(),
   });
 
-  if (isNewDiscount && shouldNotifyDiscount(settings)) {
+  if (isNewDiscount && shouldNotifyDiscount(settings, listPriceNum, newPrice)) {
     intents.push({
       type: 'discount_detected',
       product: draft,
@@ -633,9 +638,18 @@ export async function applyCheckResult(
   }
   applyRecipeOutcome(product, response, allowLlmRegeneration, now);
 
-  const newPrice = applyPriceObservation(prev, product, response, settings, intents);
+  // Thread the signals the codebase already knows into the numeric parser. `response.currency`
+  // may be a bare symbol on the tab path — `parseMoney` ignores any non-ISO isoCurrency, so no
+  // call-site sanitizing is needed.
+  const moneyCtx: MoneyContext = {
+    priceFormat: state.priceFormat,
+    isoCurrency: response.currency,
+    country: product.country ?? response.country,
+  };
+
+  const newPrice = applyPriceObservation(prev, product, response, settings, intents, moneyCtx);
   applyStockObservation(prev, product, response, settings, intents);
-  await applyDiscountObservation(product, response, newPrice, settings, intents);
+  await applyDiscountObservation(product, response, newPrice, settings, intents, moneyCtx);
   product.variantStock = {};
 
   if (!product.country && response.country) {

@@ -2,6 +2,9 @@ import type { StockStatus, TrackedProduct } from './types';
 import { getRegistry } from './platforms';
 
 const CURRENCY_SYMBOLS: [string, string][] = [
+  // Before 'A$', which 'CA$' contains.
+  ['CA$', 'C$'],
+  ['AU$', 'A$'],
   ['C$', 'C$'],
   ['R$', 'R$'],
   ['HK$', 'HK$'],
@@ -18,34 +21,95 @@ const CURRENCY_SYMBOLS: [string, string][] = [
   ['₴', '₴'],
 ];
 
-export function parsePrice(text: string): number | null {
-  if (!text) return null;
+export interface MoneyContext {
+  isoCurrency?: string | null; // 'KWD', 'USD' … drives decimal-place rules
+  priceFormat?: 'us' | 'eu' | 'auto'; // per-domain hint from StoreIntelligence
+  country?: string | null;
+}
+
+export interface ParsedMoney {
+  amount: number | null;
+  currency: string | null; // ISO if resolvable, else null
+}
+
+// KWD/BHD/OMR/TND/JOD/IQD/LYD use 3 decimal places — invert the "3 digits = grouping" rule.
+const THREE_DECIMAL_CURRENCIES = new Set(['KWD', 'BHD', 'OMR', 'TND', 'JOD', 'IQD', 'LYD']);
+
+/**
+ * Parse a money string into an amount plus best-effort ISO currency, threading
+ * caller context (per-domain price format, observed currency) to disambiguate
+ * single-separator values the context-free heuristic cannot resolve on its own.
+ */
+export function parseMoney(text: string, context: MoneyContext = {}): ParsedMoney {
+  // isoCurrency must be a real ISO code. Callers (orchestrator tab path, initial-add) may hand
+  // us a bare symbol ('$'); a symbol must NOT drive the decimal-place rule, so ignore anything
+  // that is not a 3-letter ISO code and fall back to inference. This single guard protects every
+  // caller, present and future.
+  const ctxIso =
+    context.isoCurrency && /^[A-Z]{3}$/.test(context.isoCurrency) ? context.isoCurrency : null;
+  const currency = ctxIso ?? inferIsoCurrency(text, null);
+
+  if (!text) return { amount: null, currency };
 
   // Remove currency symbols/letters, whitespace variants, and trim
   let cleaned = text.replace(/[^\d.,\s\u00a0]/g, '').trim();
-  if (!cleaned) return null;
+  if (!cleaned) return { amount: null, currency };
 
   // Normalize whitespace/non-breaking spaces used as thousand separators (1 234,56)
   cleaned = cleaned.replace(/[\s\u00a0]+/g, '');
 
-  // Determine format:
-  // "1,234.56" or "1.234,56" or "1234.56" or "1234,56"
-  const lastComma = cleaned.lastIndexOf(',');
-  const lastDot = cleaned.lastIndexOf('.');
+  const commaCount = (cleaned.match(/,/g) || []).length;
+  const dotCount = (cleaned.match(/\./g) || []).length;
 
-  if (lastComma > lastDot) {
-    // European: 1.234,56 → remove dots, replace comma with dot
-    cleaned = cleaned.replace(/\./g, '').replace(',', '.');
-  } else if (lastDot > lastComma) {
-    // US/UK: 1,234.56 → remove commas
-    cleaned = cleaned.replace(/,/g, '');
-  } else {
-    // Only one separator or none
-    cleaned = cleaned.replace(/,/g, '.');
+  if (commaCount > 0 && dotCount > 0) {
+    // Both present → rightmost separator is the decimal.
+    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+      cleaned = cleaned.replace(/\./g, '').replace(',', '.'); // 1.234,56 → 1234.56
+    } else {
+      cleaned = cleaned.replace(/,/g, ''); // 1,234.56 → 1234.56
+    }
+  } else if (commaCount + dotCount > 0) {
+    // Exactly one separator type. Decide decimal vs grouping by precedence:
+    //   1. per-domain priceFormat hint ('us' → dot decimal, 'eu' → comma decimal), only for
+    //      3 trailing digits: structured data writes 1299.99 on 'eu' stores too
+    //   2. 3-decimal currency: a lone separator + 3 trailing digits is the decimal (KWD 1.250)
+    //   3. digit-count heuristic: a lone 3-trailing-digit (or any repeated) separator is grouping
+    const sep = commaCount > 0 ? ',' : '.';
+    const occurrences = commaCount + dotCount;
+    const trailingDigits = cleaned.length - cleaned.lastIndexOf(sep) - 1;
+
+    let sepIsDecimal: boolean;
+    if (
+      occurrences === 1 &&
+      trailingDigits === 3 &&
+      (context.priceFormat === 'us' || context.priceFormat === 'eu')
+    ) {
+      sepIsDecimal = context.priceFormat === 'us' ? sep === '.' : sep === ',';
+    } else if (
+      occurrences === 1 &&
+      trailingDigits === 3 &&
+      currency !== null &&
+      THREE_DECIMAL_CURRENCIES.has(currency)
+    ) {
+      sepIsDecimal = true;
+    } else {
+      sepIsDecimal = !(occurrences > 1 || trailingDigits === 3);
+    }
+
+    if (sepIsDecimal) {
+      if (sep === ',') cleaned = cleaned.replace(',', '.'); // 29,99 → 29.99 (dot is already correct)
+    } else {
+      cleaned = cleaned.replace(/[.,]/g, ''); // grouping → whole number
+    }
   }
+  // else: no separators → leave as-is
 
   const num = parseFloat(cleaned);
-  return isNaN(num) ? null : num;
+  return { amount: isNaN(num) ? null : num, currency };
+}
+
+export function parsePrice(text: string): number | null {
+  return parseMoney(text).amount;
 }
 
 /**
@@ -53,8 +117,8 @@ export function parsePrice(text: string): number | null {
  * For ISO 4217 code resolution (`'USD'`, `'EUR'`), use `inferIsoCurrency`.
  */
 export function extractCurrency(text: string): string {
-  for (const [symbol] of CURRENCY_SYMBOLS) {
-    if (text.includes(symbol)) return symbol;
+  for (const [token, symbol] of CURRENCY_SYMBOLS) {
+    if (text.includes(token)) return symbol;
   }
   const match = text.match(/(?:USD|EUR|GBP|JPY|CAD|AUD|NZD|HKD|BRL|RUB|INR|KRW|TRY|UAH)/);
   if (match) return match[0];
@@ -62,6 +126,10 @@ export function extractCurrency(text: string): string {
 }
 
 const PREFIXED_SYMBOL_ISO: Array<[string, string]> = [
+  // Before 'A$' and 'S$', which 'CA$' and 'US$' contain.
+  ['CA$', 'CAD'],
+  ['AU$', 'AUD'],
+  ['US$', 'USD'],
   ['R$', 'BRL'],
   ['C$', 'CAD'],
   ['A$', 'AUD'],

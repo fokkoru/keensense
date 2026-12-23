@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { parsePrice, extractCurrency, formatPrice, normalizeUrl, inferIsoCurrency } from './price';
+import {
+  parsePrice,
+  parseMoney,
+  extractCurrency,
+  formatPrice,
+  normalizeUrl,
+  inferIsoCurrency,
+} from './price';
 
 function docWithLang(lang: string): Document {
   return new DOMParser().parseFromString(`<html lang="${lang}"><body></body></html>`, 'text/html');
@@ -52,6 +59,92 @@ describe('parsePrice', () => {
   it('handles non-breaking space separators', () => {
     expect(parsePrice('1\u00a0234,56')).toBe(1234.56);
   });
+
+  it('treats a lone comma + 3 trailing digits as thousands', () => {
+    // regression for the latent twin bug
+    expect(parsePrice('1,427')).toBe(1427);
+  });
+
+  it('treats a larger lone-comma value as thousands', () => {
+    expect(parsePrice('10,000')).toBe(10000);
+  });
+
+  it('treats a lone dot + 3 trailing digits as thousands', () => {
+    expect(parsePrice('1.234')).toBe(1234);
+  });
+
+  it('treats repeated commas as grouping', () => {
+    expect(parsePrice('1,234,567')).toBe(1234567);
+  });
+
+  it('treats repeated dots as grouping', () => {
+    expect(parsePrice('1.234.567')).toBe(1234567);
+  });
+
+  it('treats a lone comma + 1 trailing digit as a decimal', () => {
+    expect(parsePrice('1,5')).toBe(1.5);
+  });
+
+  it('treats a lone comma + 2 trailing digits as a decimal', () => {
+    expect(parsePrice('29,99')).toBe(29.99);
+  });
+
+  it('treats a lone comma + 4 trailing digits as a decimal', () => {
+    expect(parsePrice('1,4275')).toBe(1.4275);
+  });
+
+  it('parses a plain four-digit integer', () => {
+    expect(parsePrice('1234')).toBe(1234);
+  });
+});
+
+describe('parseMoney', () => {
+  // context-free: the full format vector set
+  it.each([
+    ['$1,427.59', 1427.59],
+    ['1.427,59 €', 1427.59],
+    ['CAD 1 234,56', 1234.56],
+    ['¥12,800', 12800],
+    ['R$ 1.299,90', 1299.9],
+    ["CHF 1'234.56", 1234.56],
+    ['₹1,23,456.78', 123456.78],
+    ['1427', 1427],
+  ])('parses %s → %s without context', (text, expected) => {
+    expect(parseMoney(text).amount).toBe(expected);
+  });
+
+  it('honors priceFormat:us — lone dot is the decimal', () => {
+    // Arrange / Act / Assert
+    expect(parseMoney('1.234', { priceFormat: 'us' }).amount).toBe(1.234);
+  });
+
+  it('honors priceFormat:eu — lone dot is thousands grouping', () => {
+    expect(parseMoney('1.234', { priceFormat: 'eu' }).amount).toBe(1234);
+  });
+
+  it.each([
+    ['1299.99', 'eu', 1299.99],
+    ['29,99', 'us', 29.99],
+  ] as const)(
+    'ignores priceFormat when the digits settle it: %s (%s)',
+    (text, priceFormat, expected) => {
+      expect(parseMoney(text, { priceFormat }).amount).toBe(expected);
+    }
+  );
+
+  it('treats a lone separator + 3 digits as the decimal for a 3-decimal currency (KWD)', () => {
+    expect(parseMoney('1.250', { isoCurrency: 'KWD' }).amount).toBe(1.25);
+  });
+
+  it('ignores a bare currency symbol — the 3-decimal rule does not fire (tab-path currency)', () => {
+    // Arrange — '$' is not a 3-letter ISO code, so it must not drive the decimal rule
+    // Act / Assert — falls through to the heuristic → 3 trailing digits = grouping
+    expect(parseMoney('1.250', { isoCurrency: '$' }).amount).toBe(1250);
+  });
+
+  it('returns a best-effort ISO currency alongside the amount', () => {
+    expect(parseMoney('$1,427.59')).toEqual({ amount: 1427.59, currency: 'USD' });
+  });
 });
 
 describe('extractCurrency', () => {
@@ -81,6 +174,14 @@ describe('extractCurrency', () => {
 
   it('detects Canadian dollar', () => {
     expect(extractCurrency('C$49.99')).toBe('C$');
+  });
+
+  it.each([
+    ['CA$179', 'C$'],
+    ['AU$179', 'A$'],
+    ['US$179', '$'],
+  ])('reads the two-letter dollar prefix in %s', (text, expected) => {
+    expect(extractCurrency(text)).toBe(expected);
   });
 });
 
@@ -139,6 +240,14 @@ describe('normalizeUrl', () => {
 });
 
 describe('inferIsoCurrency', () => {
+  it.each([
+    ['CA$179', 'CAD'],
+    ['AU$179', 'AUD'],
+    ['US$179', 'USD'],
+  ])('reads the two-letter dollar prefix in %s', (text, expected) => {
+    expect(inferIsoCurrency(text, null)).toBe(expected);
+  });
+
   it('infers USD for $ with en-US locale', () => {
     expect(inferIsoCurrency('$3.48', docWithLang('en-US'))).toBe('USD');
   });

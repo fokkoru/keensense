@@ -1,7 +1,7 @@
 import type { TrackedProduct, StockStatus, VariantStockEntry } from '../shared/types';
 import type { ProductObservation } from '../shared/observation';
 import { classifyText } from '../shared/availability';
-import { parsePrice, extractCurrency, normalizeUrl } from '../shared/price';
+import { parseMoney, extractCurrency, normalizeUrl } from '../shared/price';
 import { detectCountryFromUrl } from '../shared/country-detector';
 
 export type UpsertMode = 'priced' | 'availability';
@@ -116,7 +116,7 @@ function applyPricedUpdate(
   now: number
 ): TrackedProduct | null {
   const priceText = obs.price.text ?? '';
-  const price = parsePrice(priceText);
+  const price = parseMoney(priceText, { isoCurrency: obs.price.currency }).amount;
   if (price === null) return null;
   const currency = obs.price.currency || extractCurrency(priceText);
 
@@ -160,7 +160,7 @@ function createPriced(
   idFactory: () => string
 ): TrackedProduct | null {
   const priceText = obs.price.text ?? '';
-  const price = parsePrice(priceText);
+  const price = parseMoney(priceText, { isoCurrency: obs.price.currency }).amount;
   if (price === null) return null;
   const currency = obs.price.currency || extractCurrency(priceText) || null;
 

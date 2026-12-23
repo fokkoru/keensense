@@ -9,6 +9,7 @@ import type {
 import { PERMISSION_REQUIRED_ERROR } from '../shared/types';
 import {
   MAX_CONSECUTIVE_ERRORS,
+  MAX_PLAUSIBLE_DROP_PCT,
   MIN_HISTORY_SPAN_MS,
   MIN_OBSERVATIONS_FOR_AVG_FLAGS,
 } from './constants';
@@ -49,6 +50,18 @@ export function meetsDropThreshold(
 export function discountPercent(listPrice: number, salePrice: number): number {
   if (listPrice <= 0 || salePrice >= listPrice) return 0;
   return Math.round(((listPrice - salePrice) / listPrice) * 100);
+}
+
+/**
+ * Defense-in-depth sanity gate: a drop deeper than `MAX_PLAUSIBLE_DROP_PCT` is
+ * treated as a parse/data error (e.g. a 1000x separator-shift), not a real sale.
+ * Non-drops are "plausible" (N/A); zero/negative inputs are rejected.
+ */
+export function isPlausibleDrop(oldPrice: number, newPrice: number): boolean {
+  if (oldPrice <= 0 || newPrice <= 0) return false;
+  if (newPrice >= oldPrice) return true; // not a drop — plausibility N/A
+  const dropPct = ((oldPrice - newPrice) / oldPrice) * 100;
+  return dropPct <= MAX_PLAUSIBLE_DROP_PCT;
 }
 
 export function hasMeaningfulHistory(history: PriceEntry[]): boolean {
@@ -102,6 +115,7 @@ export function shouldNotifyPriceDrop(
   if (!settings.enableNotifications) return false;
   if (!isAvailable(stock)) return false;
   if (newPrice >= oldPrice) return false;
+  if (!isPlausibleDrop(oldPrice, newPrice)) return false;
   const pct = ((oldPrice - newPrice) / oldPrice) * 100;
   return pct >= settings.priceDropThresholdPct;
 }
@@ -116,8 +130,15 @@ export function shouldFireStockNotification(
   return false;
 }
 
-export function shouldNotifyDiscount(settings: ExtensionSettings): boolean {
-  return settings.enableDiscountNotifications !== false && settings.enableNotifications;
+export function shouldNotifyDiscount(
+  settings: ExtensionSettings,
+  listPrice: number,
+  salePrice: number
+): boolean {
+  if (!(settings.enableDiscountNotifications !== false && settings.enableNotifications)) {
+    return false;
+  }
+  return isPlausibleDrop(listPrice, salePrice);
 }
 
 export function shouldNotifyProductGone(settings: ExtensionSettings): boolean {

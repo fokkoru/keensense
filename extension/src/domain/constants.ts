@@ -26,6 +26,12 @@ export const MIN_OBSERVATIONS_FOR_HISTORIC_LOW = 7;
 export const MIN_OBSERVATIONS_FOR_AVG_FLAGS = 3;
 export const TREND_WINDOW_MAX = 5;
 
+// Drops beyond this are treated as parse/data errors, not real discounts.
+// Separator-shift / 1000x parse errors yield ≥99% drops (e.g. 1427.59 → 1.43, 623.99 → 1.44).
+// The cap sits just under that band so the error class is caught while genuine deep discounts
+// (liquidation, clearance, digital goods, open-box) up to ~98% still notify.
+export const MAX_PLAUSIBLE_DROP_PCT = 98;
+
 // Recipe promotion/demotion
 export const RECIPE_DEMOTION_FAILURES = 2;
 export const RECIPE_PROMOTION_MIN_PRODUCTS = 5;
