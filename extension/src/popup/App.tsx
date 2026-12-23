@@ -19,6 +19,7 @@ import { HeaderLockup } from './components/HeaderLockup';
 import { ListPickerPopover } from './components/shared/ListPickerPopover';
 import { useCatalogSnapshot } from '../shared/use-catalog-snapshot';
 import { applyDisplaySettings } from '../shared/apply-display-settings';
+import { isChromeAiAvailable } from '../shared/chrome-ai';
 import { hasDroppedBelowBaseline } from '../domain/predicates';
 import {
   RefreshIcon,
@@ -56,6 +57,7 @@ export function App() {
   const [probeDone, setProbeDone] = useState(false);
   const [detectedOverride, setDetectedOverride] = useState<DetectedProduct | null>(null);
   const [skippedMulti, setSkippedMulti] = useState(false);
+  const [chromeAiAvailable, setChromeAiAvailable] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const { snapshot, loading } = useCatalogSnapshot();
 
@@ -73,6 +75,7 @@ export function App() {
     chrome.runtime.sendMessage({ type: MSG.BADGE_CLEAR });
     loadNextAlarm();
     loadCurrentTab();
+    isChromeAiAvailable().then(setChromeAiAvailable);
   }, []);
 
   async function loadNextAlarm() {
@@ -265,7 +268,10 @@ export function App() {
           ? 'Start tracking prices'
           : 'Nothing to track on this page';
 
-  const aiEnabled = !!(snapshot?.llmSettings?.llmEnabled || snapshot?.llmSettings?.chromeAiEnabled);
+  const aiEnabled = !!(
+    snapshot?.llmSettings?.llmEnabled ||
+    (snapshot?.llmSettings?.chromeAiEnabled && chromeAiAvailable)
+  );
 
   if (loading) {
     return (

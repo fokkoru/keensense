@@ -7,7 +7,9 @@ export const IS_SAFARI =
 
 export const hasNotifications = typeof chrome !== 'undefined' && !!chrome.notifications;
 
-export const hasNotificationButtons = hasNotifications && !!chrome.notifications.onButtonClicked;
+// Firefox exposes onButtonClicked, but notifications.create throws when given `buttons`.
+export const hasNotificationButtons =
+  hasNotifications && !IS_FIREFOX && !!chrome.notifications.onButtonClicked;
 
 export const hasTabGroups =
   typeof chrome !== 'undefined' && typeof chrome.tabGroups !== 'undefined';
