@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { detectPlatform, extractVariantPrice } from '../index';
 import { styleColorPlatform } from '../style-color';
 
-const RED = 'https://www.stylecolor.com/ca/t/boot-Pcy8G0IR/AA0001-600';
-const BLUE = 'https://www.stylecolor.com/ca/t/boot-Pcy8G0IR/AA0001-400';
+const RED = 'https://shop.example.com/ca/t/boot-Pcy8G0IR/AA0001-600';
+const BLUE = 'https://shop.example.com/ca/t/boot-Pcy8G0IR/AA0001-400';
 
 const colour = (styleColor: string, statusModifier: string, extra: object = {}) => ({
   styleColor,
@@ -48,11 +48,15 @@ function read(
   return extractVariantPrice(doc, html, undefined, attributes, styleColorPlatform, new URL(url));
 }
 
-describe('style-color', () => {
-  it('is recognised by its domain only', () => {
-    const doc = new DOMParser().parseFromString('', 'text/html');
-    expect(detectPlatform(doc, '', new URL(RED))?.id).toBe('style-color');
-    expect(detectPlatform(doc, '', new URL('https://notstylecolor.com/t/a/b'))).toBeNull();
+describe('style-color shop', () => {
+  it.each([
+    [RED, '{"selectedProduct":{"styleColor":"AA0001-600"}}', 'style-color'],
+    [RED, '{"selectedProduct":{}}', undefined],
+    ['https://shop.example.com/products/boot', '{"styleColor":"AA0001-600"}', undefined],
+  ])('is recognised by its address and page data: %s %s', (url, data, id) => {
+    const html = `<script id="__NEXT_DATA__" type="application/json">${data}</script>`;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    expect(detectPlatform(doc, html, new URL(url))?.id).toBe(id);
   });
 
   it.each([
@@ -83,10 +87,10 @@ describe('style-color', () => {
     expect(read(products, { url: BLUE })?.availability).toBe('out_of_stock');
     expect(read(products, { url: `${BLUE}?x=1` })?.availability).toBe('out_of_stock');
     expect(
-      read(products, { url: 'https://www.stylecolor.com/ca/t/boot-Pcy8G0IR' })?.availability
+      read(products, { url: 'https://shop.example.com/ca/t/boot-Pcy8G0IR' })?.availability
     ).toBe('in_stock');
     expect(
-      read(products, { url: 'https://www.stylecolor.com/ca/t/boot-Pcy8G0IR/AA0001-999' })
+      read(products, { url: 'https://shop.example.com/ca/t/boot-Pcy8G0IR/AA0001-999' })
     ).toBeNull();
   });
 
@@ -152,7 +156,7 @@ describe('style-color', () => {
       expect(read([soldOut], { size: 'M 10 / W 11.5' })?.availability).toBe('out_of_stock');
     });
 
-    it('comes without a price when style-color does not make the size', () => {
+    it('comes without a price when the shop does not list the size', () => {
       expect(read([product], { size: 'M 17 / W 18.5' })).toMatchObject({
         price: null,
         availability: 'unknown',

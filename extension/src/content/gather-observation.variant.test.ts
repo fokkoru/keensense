@@ -156,7 +156,7 @@ it('believes the buy box, not the colour picker, that the item is unavailable', 
      <div id="availability">Currently unavailable.</div>`,
     'text/html'
   );
-  const url = 'https://www.bazaar.com/dp/B000000001';
+  const url = 'https://shop.example.com/dp/B000000001';
   const observation = await gatherProductObservation(doc, url, { runStructuredExtraction: true });
   expect(observation.platform).toBe('bazaar');
   expect(deriveEffectiveStock(observation, 'priced')).toBe('out_of_stock');
@@ -175,7 +175,7 @@ it('reads the stock from the platform when the structured data has a price only'
      <script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script>`,
     'text/html'
   );
-  const url = 'https://www.stylecolor.com/ca/t/boot-Pcy8G0IR/AA0001-600';
+  const url = 'https://shop.example.com/ca/t/boot-Pcy8G0IR/AA0001-600';
   const observation = await gatherProductObservation(doc, url, { runStructuredExtraction: true });
   expect(observation.price.text).toBe('185.00');
   expect(deriveEffectiveStock(observation, 'priced')).toBe('out_of_stock');
@@ -240,7 +240,7 @@ describe('tracking and the first check read the same page alike', () => {
     ['a variation without a price', wooForm([variation(true)], sizeM), whole, null, 'unknown'],
   ])('%s', async (name, body, data, price, stock) => {
     const url = name.includes('style-color')
-      ? 'https://www.stylecolor.com/t/boot-Pcy8G0IR/AA0001-600'
+      ? 'https://shop.example.com/t/boot-Pcy8G0IR/AA0001-600'
       : PAGE;
     const ld = JSON.stringify(data === whole ? { ...whole, offers: inStock } : data);
     const html = `<script type="application/ld+json">${ld}</script>${body}`;

@@ -478,7 +478,7 @@ describe('which page a check reads', () => {
 });
 
 describe('a store that loads the stock of sizes by script', () => {
-  const url = 'https://www.stylecolor.com/ca/t/boot-Pcy8G0IR/AA0001-600';
+  const url = 'https://shop.example.com/ca/t/boot-Pcy8G0IR/AA0001-600';
   const product = {
     styleColor: 'AA0001-600',
     statusModifier: 'BUYABLE_BUY',

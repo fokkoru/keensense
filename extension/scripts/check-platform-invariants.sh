@@ -10,7 +10,7 @@ if grep -rEn "platform === '" "$SRC" | grep -v "/platforms/"; then
 fi
 
 # 2. SiteTechnicalProfile.platform stays an opaque string.
-if grep -nE "^\s+platform:\s*'(shopify|woocommerce|magento|bigcommerce|squarespace|prestashop|bazaar)'" "$SRC/shared/types.ts"; then
+if grep -nE "^\s+platform:\s*'" "$SRC/shared/types.ts"; then
   echo "ERROR: SiteTechnicalProfile.platform must be string|null, not an inline union" >&2
   exit 1
 fi

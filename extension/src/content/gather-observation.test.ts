@@ -168,7 +168,7 @@ describe('gatherProductObservation — platform_data fallback', () => {
     // Act
     const observation = await gatherProductObservation(
       doc,
-      'https://www.bazaar.com/dp/B0C1Q937N1',
+      'https://shop.example.com/dp/B0C1Q937N1',
       {
         runStructuredExtraction: true,
       }

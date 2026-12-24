@@ -28,8 +28,12 @@ const STATUS: Record<string, StockStatus> = {
   COMING_SOON: 'out_of_stock',
 };
 
-function detect(_doc: Document, _html: string, url: URL): boolean {
-  return /(^|\.)stylecolor\.com$/i.test(url.hostname);
+/** A shop whose page data names each colour of a product by a `styleColor` code. */
+function detect(doc: Document, _html: string, url: URL): boolean {
+  return (
+    url.pathname.includes('/t/') &&
+    !!doc.querySelector('#__NEXT_DATA__')?.textContent?.includes('"styleColor"')
+  );
 }
 
 function readJson<T>(element: Element | null): T | null {
@@ -52,7 +56,7 @@ function findProduct(doc: Document, url: URL): StyleProduct | undefined {
 }
 
 /**
- * style-color's script asks for the stock of the sizes after the page has loaded. It then adds
+ * The page's script asks for the stock of the sizes after the page has loaded. It then adds
  * `availability` to the JSON-LD and leaves sold-out sizes out. Unknown before that.
  */
 function sizeStock(doc: Document, styleColor: string, label: string): StockStatus {

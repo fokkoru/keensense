@@ -45,7 +45,7 @@ describe('platform registry', () => {
       <div id="apex_desktop"></div>
     </body></html>`;
     const doc = makeDoc(html);
-    const url = new URL('https://www.bazaar.com/dp/B09642KTF3');
+    const url = new URL('https://shop.example.com/dp/B09642KTF3');
 
     // Act
     const platform = detectPlatform(doc, html, url);

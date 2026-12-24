@@ -249,8 +249,8 @@ describe('normalizeUrl', () => {
 
   it('canonicalizes Bazaar URL — strips slug, th, psc, ref_', () => {
     expect(
-      normalizeUrl('https://www.bazaar.ca/Apple-iPhone-Global/dp/B0FRKK475P?th=1&psc=1&ref_=foo')
-    ).toBe('https://www.bazaar.ca/dp/B0FRKK475P');
+      normalizeUrl('https://shop.example.com/Apple-iPhone-Global/dp/B0FRKK475P?th=1&psc=1&ref_=foo')
+    ).toBe('https://shop.example.com/dp/B0FRKK475P');
   });
 });
 

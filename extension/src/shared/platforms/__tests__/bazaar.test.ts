@@ -1,52 +1,35 @@
 import { describe, it, expect } from 'vitest';
 import { bazaarPlatform } from '../bazaar';
 
-const PAGE = new URL('https://www.bazaar.com/dp/B0C1Q937N1');
+const PAGE = new URL('https://shop.example.com/dp/B0C1Q937N1');
 
 function makeDoc(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
 }
 
 describe('bazaarPlatform.detect', () => {
-  it('matches bazaar.com with ASIN input', () => {
+  it('matches a product page with an ASIN input', () => {
     // Arrange
     const html = '<html><body><input id="ASIN" value="B0C1Q937N1"></body></html>';
     const doc = makeDoc(html);
-    const url = new URL('https://www.bazaar.com/dp/B0C1Q937N1');
+    const url = new URL('https://shop.example.com/dp/B0C1Q937N1');
 
     // Act / Assert
     expect(bazaarPlatform.detect(doc, html, url)).toBe(true);
   });
 
-  it('matches bazaar.ca and bazaar.co.uk with ASIN input', () => {
-    // Arrange
-    const html = '<html><body><input name="ASIN" value="B0C1Q937N1"></body></html>';
-    const doc = makeDoc(html);
-
-    // Act / Assert
-    expect(bazaarPlatform.detect(doc, html, new URL('https://www.bazaar.ca/dp/B0C1Q937N1'))).toBe(
-      true
-    );
-    expect(
-      bazaarPlatform.detect(doc, html, new URL('https://www.bazaar.co.uk/dp/B0C1Q937N1'))
-    ).toBe(true);
-  });
-
-  it('rejects non-Bazaar hosts even with ASIN-shaped element', () => {
-    // Arrange
+  it('rejects an ASIN-shaped input on a page with another kind of address', () => {
     const html = '<html><body><input id="ASIN" value="B0C1Q937N1"></body></html>';
-    const doc = makeDoc(html);
-    const url = new URL('https://example.com/dp/B0C1Q937N1');
+    const url = new URL('https://shop.example.com/products/B0C1Q937N1');
 
-    // Act / Assert
-    expect(bazaarPlatform.detect(doc, html, url)).toBe(false);
+    expect(bazaarPlatform.detect(makeDoc(html), html, url)).toBe(false);
   });
 
-  it('rejects Bazaar hosts without an ASIN input', () => {
-    // Arrange — Bazaar homepage / search result without ASIN form
+  it('rejects a page without an ASIN input', () => {
+    // Arrange — a home or search page, without the ASIN form
     const html = '<html><body><h1>Hello</h1></body></html>';
     const doc = makeDoc(html);
-    const url = new URL('https://www.bazaar.com/');
+    const url = new URL('https://shop.example.com/');
 
     // Act / Assert
     expect(bazaarPlatform.detect(doc, html, url)).toBe(false);
@@ -84,7 +67,7 @@ describe('bazaarPlatform.detectVariantState', () => {
   it('parses Twister rows into selected attributes', () => {
     // Arrange
     const doc = makeDoc(TWISTER_HTML);
-    const url = new URL('https://www.bazaar.com/dp/B0C1Q937N1');
+    const url = new URL('https://shop.example.com/dp/B0C1Q937N1');
 
     // Act
     const state = bazaarPlatform.detectVariantState!(doc, url);
@@ -98,7 +81,7 @@ describe('bazaarPlatform.detectVariantState', () => {
   it('emits a click action for the selected variant and a waitForMutation on buy-box scopes', () => {
     // Arrange
     const doc = makeDoc(TWISTER_HTML);
-    const url = new URL('https://www.bazaar.com/dp/B0C1Q937N1');
+    const url = new URL('https://shop.example.com/dp/B0C1Q937N1');
 
     // Act
     const state = bazaarPlatform.detectVariantState!(doc, url);
@@ -112,7 +95,7 @@ describe('bazaarPlatform.detectVariantState', () => {
     // Arrange
     const html = '<html><body></body></html>';
     const doc = makeDoc(html);
-    const url = new URL('https://www.bazaar.com/Foo-Bar/dp/B09B8V1LZ3?ref_=foo');
+    const url = new URL('https://shop.example.com/Foo-Bar/dp/B09B8V1LZ3?ref_=foo');
 
     // Act
     const state = bazaarPlatform.detectVariantState!(doc, url);
@@ -175,7 +158,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
   });
 
   it('extracts buy-box price from the new centralizedApexPrice layout (apex-pricetopay-value)', () => {
-    // Arrange — current Bazaar US layout (rolled out 2026): no .priceToPay class,
+    // Arrange — current layout (rolled out 2026): no .priceToPay class,
     // price-to-pay span carries the .apex-pricetopay-value class instead.
     const html = `
       <html><body>
@@ -221,7 +204,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
   });
 
   it('skips an empty .apex-pricetopay-value and finds price in a sibling subtree (B09642KTF3 shape)', () => {
-    // Arrange — Crocs B09642KTF3 layout: .apex-pricetopay-value .a-offscreen exists
+    // Arrange — B09642KTF3 layout: .apex-pricetopay-value .a-offscreen exists
     // but is empty; price lives in a sibling lowestPriceDevices_feature_div subtree.
     const html = `
       <html><body>
@@ -325,7 +308,10 @@ describe('bazaarPlatform.readProductId', () => {
     const doc = makeDoc(html);
 
     // Act
-    const id = bazaarPlatform.readProductId!(doc, new URL('https://www.bazaar.com/dp/B09JQMJSXZ'));
+    const id = bazaarPlatform.readProductId!(
+      doc,
+      new URL('https://shop.example.com/dp/B09JQMJSXZ')
+    );
 
     // Assert
     expect(id).toBe('pa:B09JQMJSXY');
@@ -346,7 +332,10 @@ describe('bazaarPlatform.readProductId', () => {
     const doc = makeDoc(html);
 
     // Act
-    const id = bazaarPlatform.readProductId!(doc, new URL('https://www.bazaar.com/dp/B0C1Q937N1'));
+    const id = bazaarPlatform.readProductId!(
+      doc,
+      new URL('https://shop.example.com/dp/B0C1Q937N1')
+    );
 
     // Assert
     expect(id).toBe('pa:auto:B0C1Q937N1-B0C1Q937N3');
@@ -358,7 +347,10 @@ describe('bazaarPlatform.readProductId', () => {
     const doc = makeDoc(html);
 
     // Act
-    const id = bazaarPlatform.readProductId!(doc, new URL('https://www.bazaar.com/dp/B0C1Q937N1'));
+    const id = bazaarPlatform.readProductId!(
+      doc,
+      new URL('https://shop.example.com/dp/B0C1Q937N1')
+    );
 
     // Assert
     expect(id).toBeUndefined();
@@ -369,23 +361,22 @@ describe('bazaarPlatform.canonicalizeUrl', () => {
   it('strips slug, th, psc, and ref_ — collapses to /dp/{ASIN}', () => {
     // Arrange
     const url = new URL(
-      'https://www.bazaar.ca/Apple-iPhone-Global/dp/B0FRKK475P?th=1&psc=1&ref_=foo&keep=me'
+      'https://shop.example.com/Apple-iPhone-Global/dp/B0FRKK475P?th=1&psc=1&ref_=foo&keep=me'
     );
 
     // Act
     const canonical = bazaarPlatform.canonicalizeUrl!(url);
 
     // Assert
-    expect(canonical?.toString()).toBe('https://www.bazaar.ca/dp/B0FRKK475P?keep=me');
+    expect(canonical?.toString()).toBe('https://shop.example.com/dp/B0FRKK475P?keep=me');
   });
 
-  it('returns null for non-Bazaar hosts', () => {
-    // Arrange
-    const url = new URL('https://example.com/dp/B0FRKK475P');
-
-    // Act / Assert
-    expect(bazaarPlatform.canonicalizeUrl!(url)).toBeNull();
-  });
+  it.each(['/products/widget?th=1', '/shoes/dp/bluejacket?th=1', '/shoes/dp/12345678901?th=1'])(
+    'leaves an address without an ASIN alone: %s',
+    (path) => {
+      expect(bazaarPlatform.canonicalizeUrl!(new URL(path, 'https://shop.example.com'))).toBeNull();
+    }
+  );
 });
 
 describe('bazaarPlatform.detectChallenge', () => {
@@ -419,7 +410,7 @@ describe('bazaarPlatform.detectChallenge', () => {
 
     // Act
     const sig = bazaarPlatform.detectChallenge!(doc, html, {
-      finalUrl: 'https://www.bazaar.com/errors/validateCaptcha?foo=bar',
+      finalUrl: 'https://shop.example.com/errors/validateCaptcha?foo=bar',
     });
 
     // Assert

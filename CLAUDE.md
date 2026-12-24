@@ -72,6 +72,8 @@ Static assets (`static/`) are copied into `dist/{chrome,firefox,edge,safari}/` b
 
 ### Shared Modules
 
+Do not name a shop in the code, tests, docs or `design/`. Recognise it by its page and address, and give its module a neutral name (`bazaar`, `style-color`). Tests use `shop.example.com`. Shop engines such as Shopify may be named.
+
 - `shared/types.ts` — Core types: `TrackedProduct`, `ExtractionMethod`, `CheckLogEntry`
 - `shared/messages.ts` — Message type constants and typed message interfaces
 - `shared/storage.ts` — `chrome.storage.local` CRUD wrappers for products and check logs. All RMW writers are split into public locked entries (wrapped in `withStorageLock`) and private `*Unlocked` bodies; composite writers (e.g. `removeProduct`) call only the unlocked helpers to avoid reentrancy deadlock. Quota-exceeded writes trigger a prune-on-overflow retry via `withQuotaGuard` + `shared/storage-prune.ts`.
@@ -102,7 +104,7 @@ Routing is driven by an `AcquisitionPolicy` (see `shared/acquisition-policy.ts`)
 - **Learned** (TTL'd per-domain): `backgroundFetchBlocked=true` (TTL: 24h) or `requiresJsForPrice=true` (TTL: 7d) escalates to tab-first.
 - **Default**: network-first with tab fallback.
 
-Two answers need a background tab, on manual checks too: a platform with `siteCharacteristics.loadsVariantStockByScript` (style-color) gave the price of the tracked variant but not its stock, or the page states only a price range and the product has a saved selector and variant actions. An open tab that gives such an answer does not replace the background tab.
+Two answers need a background tab, on manual checks too: a platform with `siteCharacteristics.loadsVariantStockByScript` gave the price of the tracked variant but not its stock, or the page states only a price range and the product has a saved selector and variant actions. An open tab that gives such an answer does not replace the background tab.
 
 Tab budget per run: conservative (3/1), balanced (5/2), aggressive (8/4) for regular/variant checks. A product that needed a tab when the budget was used up is marked `isTabCheckDeferred`, and `orderForRun()` puts it first in the next run. Tab-heavy marketplaces consume the budget more quickly — users with many such products may want the aggressive preset. Tab extraction uses a two-pass strategy: Pass 1 runs live-DOM extraction (structured data + CSS selector via `price-extractor.js`); Pass 2 captures `outerHTML` and routes through the full extraction engine.
 

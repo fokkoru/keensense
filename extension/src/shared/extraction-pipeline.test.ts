@@ -115,7 +115,7 @@ describe('runExtraction — platform_data without variant context', () => {
     </body></html>`;
 
     // Act
-    const response = await runExtraction({ url: 'https://www.bazaar.com/dp/B0C1Q937N1', html });
+    const response = await runExtraction({ url: 'https://shop.example.com/dp/B0C1Q937N1', html });
 
     // Assert
     expect(response.extractionMethod).toBe('platform_data');
@@ -136,7 +136,7 @@ describe('runExtraction — platform_data without variant context', () => {
     </body></html>`;
 
     // Act
-    const response = await runExtraction({ url: 'https://www.bazaar.co.uk/dp/B0AAAAAAAA', html });
+    const response = await runExtraction({ url: 'https://shop.example.com/dp/B0AAAAAAAA', html });
 
     // Assert
     expect(response.extractionMethod).toBe('platform_data');

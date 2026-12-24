@@ -289,7 +289,7 @@ describe('microdata Product-scope disambiguation', () => {
   });
 
   it('single priced scope whose name does NOT match og:title → microdata returns null (no cross-sell guess)', () => {
-    // Arrange — BestBuy.ca-shaped: main iPad PDP has no microdata price
+    // Arrange — main iPad PDP has no microdata price
     // (likely JSON-LD only); a cross-sell add-on carries the lone priced scope.
     // Verdict should be MISS, not a wrong-price PASS.
     const doc = makeDoc(`
@@ -374,7 +374,7 @@ describe('microdata Product-scope disambiguation', () => {
   it('falls back to og:title via document title when og:title is absent', () => {
     const doc = makeDoc(`
       <html><head>
-        <title>Sony Bravia 8 OLED 65-inch Smart TV — Best Buy CA</title>
+        <title>Sony Bravia 8 OLED 65-inch Smart TV</title>
       </head><body>
         <div itemscope itemtype="https://schema.org/Product">
           <span itemprop="name">HDMI Cable Premium 6 ft</span>
@@ -799,7 +799,7 @@ describe('variant-aware extraction (ProductGroup.hasVariant)', () => {
     expect(result?.title).toBe('Black - Medium');
   });
 
-  it('strips Schema.org URL-form variesBy when matching axes (style-color pattern)', () => {
+  it('strips Schema.org URL-form variesBy when matching axes', () => {
     const doc = makeDoc(
       `<html><head><script type="application/ld+json">${JSON.stringify({
         '@type': 'ProductGroup',
@@ -850,7 +850,7 @@ describe('variant-aware extraction (ProductGroup.hasVariant)', () => {
 
 describe('variant-aware extraction (audience axis from URL path)', () => {
   function makeAgeGroupsDoc(): Document {
-    // style-color-shaped ProductGroup: same silhouette across age buckets,
+    // A ProductGroup: same silhouette across age buckets,
     // names carry the audience token (Baby/Toddler, Little Kids, Big Kids, Men's).
     return makeDoc(
       `<html><head><script type="application/ld+json">${JSON.stringify({
@@ -889,7 +889,7 @@ describe('variant-aware extraction (audience axis from URL path)', () => {
     // Act
     const { result } = extractWithLog(doc, {
       pageUrl:
-        'https://www.stylecolor.com/t/air-jordan-1-retro-low-og-banned-mens-shoes-9ceTZAxR/IW6276-001',
+        'https://shop.example.com/t/air-jordan-1-retro-low-og-banned-mens-shoes-9ceTZAxR/IW6276-001',
     });
 
     // Assert
@@ -905,7 +905,7 @@ describe('variant-aware extraction (audience axis from URL path)', () => {
     // Act
     const { result } = extractWithLog(doc, {
       pageUrl:
-        'https://www.stylecolor.com/t/air-jordan-1-retro-low-og-big-kids-shoes-abcdef/IW6276-002',
+        'https://shop.example.com/t/air-jordan-1-retro-low-og-big-kids-shoes-abcdef/IW6276-002',
     });
 
     // Assert — Big Kids → kids audience token; matches the kids-named variant
@@ -919,7 +919,7 @@ describe('variant-aware extraction (audience axis from URL path)', () => {
 
     // Act
     const { result } = extractWithLog(doc, {
-      pageUrl: 'https://www.stylecolor.com/t/air-jordan-1-retro-low-og/IW6276-001',
+      pageUrl: 'https://shop.example.com/t/air-jordan-1-retro-low-og/IW6276-001',
     });
 
     // Assert — first-priced variant in document order (Baby/Toddler)
@@ -1158,7 +1158,7 @@ describe('extractStructuredAvailability', () => {
 });
 
 describe('normaliseAxisToken', () => {
-  it('strips Schema.org URL prefix (style-color pattern)', () => {
+  it('strips Schema.org URL prefix', () => {
     expect(normaliseAxisToken('https://schema.org/color')).toBe('color');
     expect(normaliseAxisToken('http://schema.org/size')).toBe('size');
   });

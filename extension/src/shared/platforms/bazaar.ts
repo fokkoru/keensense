@@ -9,37 +9,14 @@ import type { VariantAction } from '../types';
 import { classifyText } from '../availability';
 import { parsePrice } from '../price';
 
-const BAZAAR_TLDS = new Set([
-  'com',
-  'ca',
-  'co.uk',
-  'de',
-  'fr',
-  'es',
-  'it',
-  'com.au',
-  'com.br',
-  'co.jp',
-  'in',
-  'com.mx',
-  'nl',
-  'pl',
-  'sg',
-  'sa',
-  'ae',
-  'eg',
-  'com.tr',
-]);
+/** Also matches other shops: only for a page that is known to have the ASIN input. */
+const PRODUCT_PATH = /\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?:\/|$)/i;
 
-function isBazaarHost(host: string): boolean {
-  const h = host.toLowerCase().replace(/^www\./, '');
-  if (!h.startsWith('bazaar.')) return false;
-  return BAZAAR_TLDS.has(h.slice('bazaar.'.length));
-}
+/** An ASIN alone tells the shop, whose domain differs by country. Books have their ISBN as ASIN. */
+const ASIN_PATH = /\/(?:dp|gp\/product|gp\/aw\/d)\/(B[A-Z0-9]{9}|\d{9}[\dX])(?:\/|$)/;
 
 function detect(doc: Document, _html: string, url: URL): boolean {
-  if (!isBazaarHost(url.host)) return false;
-  return !!doc.querySelector('input#ASIN, input[name="ASIN"]');
+  return PRODUCT_PATH.test(url.pathname) && !!doc.querySelector('input#ASIN, input[name="ASIN"]');
 }
 
 const BUY_BOX_SCOPES = [
@@ -134,16 +111,11 @@ function readTwisterRows(doc: Document): TwisterSwatch[] {
   return out;
 }
 
-function extractAsinFromPath(pathname: string): string | null {
-  const m = pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?:\/|$)/i);
-  return m?.[1] ?? null;
-}
-
 function detectVariantState(doc: Document, url: URL): DetectedVariant {
   const asin = (
     doc.querySelector<HTMLInputElement>('input#ASIN, input[name="ASIN"]')?.value || ''
   ).trim();
-  const variantId = asin || extractAsinFromPath(url.pathname);
+  const variantId = asin || url.pathname.match(PRODUCT_PATH)?.[1] || null;
   const swatches = readTwisterRows(doc);
   const selectedByDimension = new Map<string, TwisterSwatch>();
   for (const s of swatches) {
@@ -187,7 +159,7 @@ function readProductId(doc: Document, _url: URL): string | undefined {
   return `pa:auto:${sorted[0]}-${sorted[sorted.length - 1]}`;
 }
 
-const BAZAAR_NOISE_PARAMS = [
+const NOISE_PARAMS = [
   'th',
   'psc',
   'ref_',
@@ -201,12 +173,12 @@ const BAZAAR_NOISE_PARAMS = [
 ];
 
 function canonicalizeUrl(url: URL): URL | null {
-  if (!isBazaarHost(url.host)) return null;
+  const asin = url.pathname.match(ASIN_PATH)?.[1];
+  if (!asin) return null;
   const out = new URL(url.toString());
-  for (const p of BAZAAR_NOISE_PARAMS) out.searchParams.delete(p);
+  for (const p of NOISE_PARAMS) out.searchParams.delete(p);
   // Collapse `/{slug}/dp/{ASIN}` to `/dp/{ASIN}` for stable identity.
-  const asin = extractAsinFromPath(out.pathname);
-  if (asin) out.pathname = `/dp/${asin}`;
+  out.pathname = `/dp/${asin}`;
   return out;
 }
 

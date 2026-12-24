@@ -23,7 +23,7 @@ export type {
 export { isPriceWithheld } from './types';
 
 // Order matters: more specific platforms first. Adding a platform = one new import + one entry here.
-// Bazaar and style-color are hostname-bound: cheapest detection, list first.
+// The first two are each one shop.
 const REGISTRY: readonly PlatformModule[] = [
   bazaarPlatform,
   styleColorPlatform,

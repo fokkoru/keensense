@@ -145,7 +145,7 @@ describe('applyCheckResult — persistence of consecutiveDowngrades', () => {
     expect(product.consecutiveDowngrades).toBe(1);
   });
 
-  it('style-color-scenario regression: dom_selector → schema_jsonld is an upgrade, not a downgrade', async () => {
+  it('dom_selector → schema_jsonld is an upgrade, not a downgrade', async () => {
     // Arrange — picker-created product (dom_selector), next check returns schema_jsonld
     const product = makeProduct({
       extractionMethod: 'dom_selector',

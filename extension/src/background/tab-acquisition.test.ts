@@ -23,7 +23,7 @@ type ScrapeRequest = import('./platform').ScrapeRequest;
 const BAZAAR_PASS2_HTML = `
 <!doctype html>
 <html>
-  <head><title>Adidas Tiro 24 Pants</title></head>
+  <head><title>Training Pants</title></head>
   <body>
     <input id="ASIN" value="B0C1Q937N1">
     <input id="parentAsin" value="B0C1QPARENT">
@@ -76,7 +76,7 @@ describe('tab acquisition Pass 2 → runExtraction → platform extractVariantPr
   it('dispatches Bazaar-captured outerHTML through extractVariantPrice and reports platform_data', async () => {
     // Arrange — the request shape `extractFromTab` produces after capturing outerHTML
     const passTwoRequest: ScrapeRequest = {
-      url: 'https://www.bazaar.com/dp/B0C1Q937N1',
+      url: 'https://shop.example.com/dp/B0C1Q937N1',
       html: BAZAAR_PASS2_HTML,
       extractionMethod: 'schema_jsonld',
       variantId: 'B0C1Q937N1',
@@ -101,7 +101,7 @@ describe('tab acquisition Pass 2 → runExtraction → platform extractVariantPr
         <input id="ASIN" value="B0C1Q937N1">
       </body></html>`;
     const request: ScrapeRequest = {
-      url: 'https://www.bazaar.com/dp/B0C1Q937N1',
+      url: 'https://shop.example.com/dp/B0C1Q937N1',
       html,
       extractionMethod: 'schema_jsonld',
       variantId: 'B0C1Q937N1',

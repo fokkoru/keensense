@@ -62,7 +62,7 @@ import { hasHostPermission } from './permissions';
 
 function makeObservation(overrides: Partial<ProductObservation> = {}): ProductObservation {
   return {
-    url: 'https://stylecolor.com/launch/shoe',
+    url: 'https://shop.example.com/launch/shoe',
     title: 'Air Max',
     price: { text: '$120.00', currency: '$', selector: '.price', method: 'dom_selector' },
     variant: { id: null, attributes: {}, actions: [], familyId: null, selectedAvailable: null },

@@ -124,7 +124,7 @@ describe('detectGenericVariant — DOM-broad detection', () => {
     });
   });
 
-  it('style-color real pattern: native radio with visually-hidden input + label[for] (label text wins)', () => {
+  it('native radio with visually-hidden input + label[for] (label text wins)', () => {
     const doc = makeDoc(`
       <main>
         <h1>Tiempo Ligera Pro</h1>
@@ -163,7 +163,7 @@ describe('detectGenericVariant — DOM-broad detection', () => {
     expect(r.attributes).toEqual({ color: 'BLACK/ICE BLUE' });
   });
 
-  it('style-color-class: aria-pressed selected size with OOS siblings — captures selected, ignores OOS', () => {
+  it('aria-pressed selected size with OOS siblings — captures selected, ignores OOS', () => {
     const doc = makeDoc(`
       <main>
         <h1>Tiempo Ligera Pro</h1>

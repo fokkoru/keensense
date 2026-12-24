@@ -221,7 +221,7 @@ describe('background check of a tracked variant', () => {
         `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props })}</script>` +
         ld({ '@type': 'Product', offers: { price: 120, availability } });
       const result = await runExtraction({
-        url: 'https://www.stylecolor.com/t/boot-Pcy8G0IR/AA0001-600',
+        url: 'https://shop.example.com/t/boot-Pcy8G0IR/AA0001-600',
         html: `<html><body>${page}</body></html>`,
         variantAttributes: { size: '10' },
       });
