@@ -26,32 +26,44 @@ const BUY_BOX_SCOPES = [
 ];
 
 const BUY_BOX_PRICE_SELECTORS = [
-  '.apex-pricetopay-value .a-offscreen',
-  '.priceToPay .a-offscreen',
-  '.a-price[data-a-strike="false"] .a-offscreen',
-  '.a-price .a-offscreen',
+  '.apex-pricetopay-value',
+  '.priceToPay',
+  '.a-price[data-a-strike="false"]',
+  '.a-price',
 ];
 
-function pickBuyBoxPrice(doc: Document): { text: string; node: Element } | null {
+const LIST_PRICE_SELECTOR =
+  '.apex-basisprice-value, .basisPrice .a-price, .a-price[data-a-strike="true"]';
+const INSTALMENT_SELECTOR = '#price-block-amount .a-price';
+
+/** The text for screen readers may be blank. The price is then only in the visible part. */
+function readPriceText(price: Element | null): string | null {
+  const hidden = price?.querySelector('.a-offscreen')?.textContent?.trim();
+  return hidden || price?.querySelector('[aria-hidden="true"]')?.textContent?.trim() || null;
+}
+
+/** A page may have a second buy box, for a used item. The first is for the new one. */
+function pickBuyBoxPrice(doc: Document): { text: string; listPrice: string | null } | null {
   for (const scope of BUY_BOX_SCOPES) {
     const root = doc.querySelector(scope);
     if (!root) continue;
     for (const sel of BUY_BOX_PRICE_SELECTORS) {
-      const candidates = root.querySelectorAll(sel);
-      for (const node of candidates) {
-        const text = node.textContent?.trim();
-        if (text) return { text, node };
+      for (const node of root.querySelectorAll(sel)) {
+        if (node.matches(`${LIST_PRICE_SELECTOR}, ${INSTALMENT_SELECTOR}`)) continue;
+        const text = readPriceText(node);
+        if (text) {
+          return { text, listPrice: readPriceText(root.querySelector(LIST_PRICE_SELECTOR)) };
+        }
       }
     }
   }
   return null;
 }
 
-function pickListPrice(doc: Document): string | null {
-  const node = doc.querySelector(
-    '.apex-basisprice-value .a-offscreen, .basisPrice .a-offscreen, [data-a-strike="true"] .a-offscreen'
-  );
-  return node?.textContent?.trim() ?? null;
+function readAsin(doc: Document): string {
+  return (
+    doc.querySelector<HTMLInputElement>('input#ASIN, input[name="ASIN"]')?.value ?? ''
+  ).trim();
 }
 
 function extractVariantPrice(
@@ -65,9 +77,11 @@ function extractVariantPrice(
   const buy = pickBuyBoxPrice(doc);
   const price = buy ? parsePrice(buy.text) : null;
 
-  const stated = classifyText(
-    doc.querySelector('#twisterAvailability, #availability')?.textContent ?? ''
-  );
+  // Every swatch has a stock note of its own.
+  const stockNote =
+    doc.querySelector('#availability') ??
+    doc.querySelector(`li[data-asin="${readAsin(doc)}"] #twisterAvailability`);
+  const stated = classifyText(stockNote?.textContent ?? '');
   // A buy-box price without a stock note means the item can be bought.
   const availability = stated === 'unknown' && price !== null ? 'in_stock' : stated;
   if (price === null && availability === 'unknown') return null;
@@ -76,7 +90,7 @@ function extractVariantPrice(
     price,
     currency: doc.querySelector('.a-price-symbol')?.textContent?.trim() ?? null,
     availability,
-    listPrice: pickListPrice(doc),
+    listPrice: buy?.listPrice ?? null,
   };
 }
 
@@ -102,7 +116,9 @@ function readTwisterRows(doc: Document): TwisterSwatch[] {
         asin,
         available: slot.getAttribute('data-initiallyunavailable') === 'false',
         selected: slot.getAttribute('data-initiallyselected') === 'true',
-        label: slot.querySelector('img')?.getAttribute('alt') ?? null,
+        label:
+          slot.querySelector('.swatch-title-text')?.textContent?.trim() ||
+          (slot.querySelector('img')?.getAttribute('alt') ?? null),
         rowDimension: dimension,
         selector: `li[data-asin="${asin}"]`,
       });
@@ -112,10 +128,7 @@ function readTwisterRows(doc: Document): TwisterSwatch[] {
 }
 
 function detectVariantState(doc: Document, url: URL): DetectedVariant {
-  const asin = (
-    doc.querySelector<HTMLInputElement>('input#ASIN, input[name="ASIN"]')?.value || ''
-  ).trim();
-  const variantId = asin || url.pathname.match(PRODUCT_PATH)?.[1] || null;
+  const variantId = readAsin(doc) || url.pathname.match(PRODUCT_PATH)?.[1] || null;
   const swatches = readTwisterRows(doc);
   const selectedByDimension = new Map<string, TwisterSwatch>();
   for (const s of swatches) {

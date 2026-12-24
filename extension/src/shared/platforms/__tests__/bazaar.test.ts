@@ -300,6 +300,75 @@ describe('bazaarPlatform.extractVariantPrice', () => {
   });
 });
 
+describe('bazaarPlatform on a page with text swatches and used offers', () => {
+  // Shortened from a real product page of December 2026.
+  const priceToPay = (whole: string, fraction: string) =>
+    `<span class="a-price priceToPay apex-pricetopay-value"><span class="a-offscreen"> </span><span aria-hidden="true"><span class="a-price-symbol">$</span><span class="a-price-whole">${whole}<span class="a-price-decimal">.</span></span><span class="a-price-fraction">${fraction}</span></span></span>`;
+  const struck = (text: string) =>
+    `<span class="a-price a-text-price apex-basisprice-value" data-a-strike="true"><span class="a-offscreen">${text}</span><span aria-hidden="true">${text}</span></span>`;
+  const offer = (price: string, listPrice: string) =>
+    `<div id="corePriceDisplay_desktop_feature_div">${price}<span class="basisPrice">List Price: ${listPrice}</span></div>
+     <span id="price-block-amount"><span class="a-price"><span class="a-offscreen">$95.00</span></span></span>`;
+  const swatch = (asin: string, title: string, slot: string, isSelected = false) =>
+    `<li data-asin="${asin}" data-idxintoggleswatchlist="0" data-initiallyselected="${isSelected}" data-initiallyunavailable="false">
+       <span class="swatch-title-text">
+         ${title}
+       </span>
+       <div class="dimension-slot-info">${slot}</div>
+     </li>`;
+
+  function page({ offers = '', stock = '' }) {
+    const html = `<html lang="en-ca"><body>
+      <input id="ASIN" value="B0GH5N6M2T">
+      ${stock}
+      <div id="apex_desktop">${offers}</div>
+      <div id="inline-twister-row-size_name"><ul>
+        ${swatch('B0GH5WMC8D', '43&quot;', `$329.99 ${struck('$449.99')}<span id="twisterAvailability">Currently unavailable.</span>`)}
+        ${swatch('B0GH5N6M2T', '50&quot;', '$379.99 <span id="twisterAvailability">In Stock</span>', true)}
+      </ul></div></body></html>`;
+    return { doc: makeDoc(html), html };
+  }
+  const extract = ({ doc, html }: ReturnType<typeof page>) =>
+    bazaarPlatform.extractVariantPrice!(doc, html, 'B0GH5N6M2T', undefined, PAGE);
+
+  const newOffer = offer(priceToPay('379', '99'), struck('$499.99'));
+  const usedOffer = offer(priceToPay('349', '59'), struck('$499.99'));
+
+  it('names the option by the title of its swatch, without the price below it', () => {
+    const { doc } = page({ offers: newOffer });
+
+    expect(bazaarPlatform.detectVariantState!(doc, PAGE).attributes).toEqual({ size_name: '50"' });
+  });
+
+  it('reads the visible price of the new offer when the hidden text is blank', () => {
+    const result = extract(page({ offers: newOffer + usedOffer }));
+
+    expect(result).toMatchObject({ price: 379.99, listPrice: '$499.99' });
+  });
+
+  it('does not take a struck price or an instalment for the price', () => {
+    const blank = '<span class="a-price priceToPay"><span class="a-offscreen"> </span></span>';
+
+    expect(extract(page({ offers: offer(blank, struck('$499.99')) }))?.price).toBeNull();
+  });
+
+  it('does not take the list price of another option', () => {
+    const result = extract(page({ offers: offer(priceToPay('379', '99'), '') }));
+
+    expect(result).toMatchObject({ price: 379.99, listPrice: null });
+  });
+
+  it('does not take the stock of another option', () => {
+    expect(extract(page({ offers: newOffer }))?.availability).toBe('in_stock');
+  });
+
+  it('prefers the stock of the page to the stock on the swatch', () => {
+    const stock = '<div id="availability">Currently unavailable.</div>';
+
+    expect(extract(page({ offers: newOffer, stock }))?.availability).toBe('out_of_stock');
+  });
+});
+
 describe('bazaarPlatform.readProductId', () => {
   it('prefers parentAsin when present', () => {
     // Arrange
