@@ -49,7 +49,7 @@ KeenSense can optionally use Chrome's built-in AI APIs (Gemini Nano) for price e
 
 ## External LLM (Optional)
 
-If you turn on AI extraction in Settings and add your OpenAI API key, KeenSense sends HTML from the product pages you track to OpenAI's API (`api.openai.com`) using your key. It does this once when you add a product, to read its details, and during price checks when other extraction methods fail. This feature is:
+If you turn on AI extraction in Settings and add your OpenAI API key and a model, KeenSense sends HTML from the product pages you track to OpenAI's API (`api.openai.com`) using your key. It does this once when you add a product, to read its details, and during price checks when other extraction methods fail. KeenSense asks OpenAI not to store the response. Opening the model field in Settings asks OpenAI for the list of models your key can use. This feature is:
 - **Off by default** — you must explicitly enable it and provide your own API key
 - **User-initiated** — the developer does not receive this data and has no access to your API key
 - **Limited in scope** — only HTML from product pages you track is sent. KeenSense trims it first, but what remains can be most of the page's text

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import type { ProductList } from '../../shared/types';
 import type { DetectedProduct, DetectOnCurrentTabResponse } from '../../shared/messages';
 import { MSG } from '../../shared/messages';
-import { formatPrice, extractDomain, parsePrice } from '../../shared/price';
+import { formatPrice, extractDomain, observedAmount } from '../../shared/price';
 import { ChevronIcon, StarIcon } from './shared/icons';
 
 interface PopupDetectedViewProps {
@@ -31,7 +31,7 @@ export function PopupDetectedView({
   const host = probe.host || extractDomain(probe.url);
   const selected = lists.find((l) => l.id === selectedListId) ?? null;
   const observation = candidate.observation;
-  const parsedPrice = observation.price.text ? parsePrice(observation.price.text) : null;
+  const parsedPrice = observedAmount(observation);
   const variantAttributes = observation.variant.attributes;
   const hasVariant = Object.keys(variantAttributes).length > 0;
 

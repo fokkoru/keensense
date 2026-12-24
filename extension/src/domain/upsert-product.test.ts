@@ -166,7 +166,7 @@ describe('upsertTrackedProduct — priced mode', () => {
     expect(outcome.kind).toBe('invalid_price');
   });
 
-  it('seeds variantStock when selectedAvailable=false', () => {
+  it('is out of stock when the selected variant is', () => {
     const obs = makeObservation({
       variant: {
         id: null,
@@ -180,27 +180,6 @@ describe('upsertTrackedProduct — priced mode', () => {
     expect(outcome.kind).toBe('created');
     if (outcome.kind === 'created') {
       expect(outcome.product.currentStock).toBe('out_of_stock');
-      expect(outcome.product.variantStock).toEqual({
-        'size=M 9.5 / W 11': 'out_of_stock',
-      });
-      expect(outcome.product.variantStockHistory).toHaveLength(1);
-    }
-  });
-
-  it('does not seed variantStock when selectedAvailable is null/undefined', () => {
-    const obs = makeObservation({
-      variant: {
-        id: null,
-        attributes: { size: 'M' },
-        actions: [],
-        familyId: null,
-        selectedAvailable: null,
-      },
-    });
-    const outcome = upsertTrackedProduct(obs, [], { mode: 'priced' }, 1_000, () => 'test-id');
-    expect(outcome.kind).toBe('created');
-    if (outcome.kind === 'created') {
-      expect(outcome.product.variantStock).toBeUndefined();
     }
   });
 
@@ -298,6 +277,49 @@ describe('upsertTrackedProduct — priced mode', () => {
       expect(outcome.product.currentPrice).toBe(50);
       expect(outcome.product.priceHistory).toHaveLength(2);
     }
+  });
+});
+
+it('a new price for a tracked variant ends the note that the page gave none', () => {
+  const track = (products: TrackedProduct[]) =>
+    upsertTrackedProduct(makeObservation(), products, { mode: 'priced' }, 1, () => 'id');
+  const created = track([]);
+  if (created.kind !== 'created') throw new Error(created.kind);
+  const updated = track([{ ...created.product, priceMissingReason: 'unresolved' as const }]);
+  if (updated.kind !== 'updated') throw new Error(updated.kind);
+  expect(updated.product.priceMissingReason).toBeUndefined();
+});
+
+describe('upsertTrackedProduct — a product saved before its variant ID was read', () => {
+  const variant = (id: string | null, size: string) => ({
+    ...makeObservation().variant,
+    id,
+    attributes: { size },
+  });
+  const track = (observation: ProductObservation, products: TrackedProduct[] = []) =>
+    upsertTrackedProduct(observation, products, { mode: 'priced' }, 1_000, () => 'test-id');
+  // Tracking changes the saved product, so each test needs its own.
+  const savedWith = (observation: ProductObservation) => {
+    const outcome = track(observation);
+    return outcome.kind === 'created' ? [outcome.product] : [];
+  };
+  const savedMedium = () => savedWith(makeObservation({ variant: variant(null, 'M') }));
+
+  it('gets the ID instead of a duplicate', () => {
+    const outcome = track(makeObservation({ variant: variant('130', 'M') }), savedMedium());
+    expect(outcome).toMatchObject({ kind: 'updated', product: { variantId: '130' } });
+  });
+
+  it('stays apart from the product tracked without a variant', () => {
+    const byIdOnly = { ...variant('131', 'L'), attributes: {} };
+    const whole = savedWith(makeObservation({ variant: { ...byIdOnly, id: null } }));
+    expect(track(makeObservation({ variant: byIdOnly }), whole).kind).toBe('created');
+  });
+
+  it('stays apart from another variant', () => {
+    expect(track(makeObservation({ variant: variant('131', 'L') }), savedMedium()).kind).toBe(
+      'created'
+    );
   });
 });
 

@@ -1,3 +1,4 @@
+import type { ProductObservation } from './observation';
 import type { StockStatus, TrackedProduct } from './types';
 import { getRegistry } from './platforms';
 
@@ -35,6 +36,11 @@ export interface ParsedMoney {
 // KWD/BHD/OMR/TND/JOD/IQD/LYD use 3 decimal places — invert the "3 digits = grouping" rule.
 const THREE_DECIMAL_CURRENCIES = new Set(['KWD', 'BHD', 'OMR', 'TND', 'JOD', 'IQD', 'LYD']);
 
+/** Text that `parseMoney` reads back. It takes "18.327" for thousands in most currencies. */
+export function amountToText(amount: number, currency: string | null): string {
+  return amount.toFixed(currency && THREE_DECIMAL_CURRENCIES.has(currency) ? 3 : 2);
+}
+
 /**
  * Parse a money string into an amount plus best-effort ISO currency, threading
  * caller context (per-domain price format, observed currency) to disambiguate
@@ -71,26 +77,25 @@ export function parseMoney(text: string, context: MoneyContext = {}): ParsedMone
   } else if (commaCount + dotCount > 0) {
     // Exactly one separator type. Decide decimal vs grouping by precedence:
     //   1. per-domain priceFormat hint ('us' → dot decimal, 'eu' → comma decimal), only for
-    //      3 trailing digits: structured data writes 1299.99 on 'eu' stores too
+    //      3 trailing digits: structured data writes 1299.99 on 'eu' stores too. A dot in a
+    //      3-decimal currency is not grouping either: structured data writes KWD 1.250
     //   2. 3-decimal currency: a lone separator + 3 trailing digits is the decimal (KWD 1.250)
     //   3. digit-count heuristic: a lone 3-trailing-digit (or any repeated) separator is grouping
     const sep = commaCount > 0 ? ',' : '.';
     const occurrences = commaCount + dotCount;
     const trailingDigits = cleaned.length - cleaned.lastIndexOf(sep) - 1;
 
+    const hasThreeDecimals = currency !== null && THREE_DECIMAL_CURRENCIES.has(currency);
+
     let sepIsDecimal: boolean;
     if (
       occurrences === 1 &&
       trailingDigits === 3 &&
-      (context.priceFormat === 'us' || context.priceFormat === 'eu')
+      (context.priceFormat === 'us' || context.priceFormat === 'eu') &&
+      !(hasThreeDecimals && sep === '.')
     ) {
       sepIsDecimal = context.priceFormat === 'us' ? sep === '.' : sep === ',';
-    } else if (
-      occurrences === 1 &&
-      trailingDigits === 3 &&
-      currency !== null &&
-      THREE_DECIMAL_CURRENCIES.has(currency)
-    ) {
+    } else if (occurrences === 1 && trailingDigits === 3 && hasThreeDecimals) {
       sepIsDecimal = true;
     } else {
       sepIsDecimal = !(occurrences > 1 || trailingDigits === 3);
@@ -110,6 +115,11 @@ export function parseMoney(text: string, context: MoneyContext = {}): ParsedMone
 
 export function parsePrice(text: string): number | null {
   return parseMoney(text).amount;
+}
+
+/** The amount that tracking `observation` saves. */
+export function observedAmount({ price }: ProductObservation): number | null {
+  return parseMoney(price.text ?? '', { isoCurrency: price.currency }).amount;
 }
 
 /**

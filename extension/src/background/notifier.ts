@@ -101,29 +101,6 @@ export async function notifyDiscountDetected(
   });
 }
 
-export function notifyVariantStockChange(
-  product: TrackedProduct,
-  variantKey: string,
-  newStock: StockStatus,
-  priority: 'high' | 'medium' | 'low'
-): void {
-  if (!hasNotifications) {
-    incrementBadge();
-    return;
-  }
-  const stockTitle = newStock === 'in_stock' ? 'Back in Stock!' : 'Stock Changed';
-  chrome.notifications.create(`vstock-${product.id}-${variantKey}`, {
-    type: 'basic',
-    iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-    title: `${stockTitle}: ${variantKey}`,
-    message: product.title,
-    ...(hasNotificationButtons ? { requireInteraction: priority === 'high' } : {}),
-    ...(hasNotificationButtons && newStock === 'in_stock'
-      ? { buttons: [{ title: 'View Product' }] }
-      : {}),
-  });
-}
-
 export function notifyPageChanged(product: TrackedProduct): void {
   if (!hasNotifications) {
     incrementBadge();

@@ -1,9 +1,14 @@
 import { describe, it, expect } from 'vitest';
+import { extractStructuredAvailability } from '../shared/extraction';
 import { collectJsonLdFlags, detectAvailabilityMulti } from './page-extraction';
 
+// The live document: getComputedStyle() returns no styles in one made by DOMParser.
 function makeDoc(html: string): Document {
-  return new DOMParser().parseFromString(html, 'text/html');
+  document.documentElement.innerHTML = html;
+  return document;
 }
+
+const detect = (doc: Document) => detectAvailabilityMulti(doc, extractStructuredAvailability(doc));
 
 describe('detectAvailabilityMulti — variant-picker exclusion', () => {
   it('ignores a size-grid button that has a -sold-out class', () => {
@@ -20,7 +25,7 @@ describe('detectAvailabilityMulti — variant-picker exclusion', () => {
     `);
 
     // Act
-    const result = detectAvailabilityMulti(doc);
+    const result = detect(doc);
 
     // Assert — the button is a variant-picker descendant; should not surface as product OOS
     expect(result).toBeUndefined();
@@ -37,7 +42,7 @@ describe('detectAvailabilityMulti — variant-picker exclusion', () => {
     `);
 
     // Act
-    const result = detectAvailabilityMulti(doc);
+    const result = detect(doc);
 
     // Assert
     expect(result).toBeDefined();
@@ -60,7 +65,7 @@ describe('detectAvailabilityMulti — variant-picker exclusion', () => {
     `);
 
     // Act
-    const result = detectAvailabilityMulti(doc);
+    const result = detect(doc);
 
     // Assert — Strategy 0 (structured) is authoritative over the CSS heuristic
     expect(result).toBeDefined();
@@ -86,12 +91,32 @@ describe('detectAvailabilityMulti — variant-picker exclusion', () => {
     `);
 
     // Act
-    const result = detectAvailabilityMulti(doc);
+    const result = detect(doc);
 
     // Assert — Strategy 1 (structured) wins; Strategy 2 must skip the fieldset child
     expect(result).toBeDefined();
     expect(result!.status).toBe('in_stock');
     expect(result!.method).toBe('structured');
+  });
+});
+
+describe('detectAvailabilityMulti — container text', () => {
+  it('skips a cell of a stock table, which is about one variant or shop', () => {
+    const doc = makeDoc(
+      '<table><tr><td>M</td><td><i class="unavailable">Épuisé</i></td></tr></table>'
+    );
+    expect(detect(doc)).toBeUndefined();
+  });
+
+  it('reads the stock line, not the product container that has a stock class', () => {
+    const doc = makeDoc(`
+      <div class="product outofstock">
+        <h1>Bookmark</h1>
+        <p>${'A very good bookmark. '.repeat(6)} Pre-order the next batch by email.</p>
+        <p class="stock out-of-stock">Out of stock</p>
+      </div>`);
+    expect(detect(doc)?.rawText).toBe('Out of stock');
+    expect(detect(doc)?.status).toBe('out_of_stock');
   });
 });
 
@@ -107,7 +132,7 @@ describe('detectAvailabilityMulti — visibility gating', () => {
     `);
 
     // Act
-    const result = detectAvailabilityMulti(doc);
+    const result = detect(doc);
 
     // Assert — the only OOS signal is hidden; nothing surfaces
     expect(result).toBeUndefined();
@@ -126,7 +151,7 @@ describe('detectAvailabilityMulti — visibility gating', () => {
     `);
 
     // Act
-    const result = detectAvailabilityMulti(doc);
+    const result = detect(doc);
 
     // Assert — ancestor walk catches the hidden wrapper
     expect(result).toBeUndefined();
@@ -143,7 +168,7 @@ describe('detectAvailabilityMulti — visibility gating', () => {
     `);
 
     // Act / Assert
-    expect(detectAvailabilityMulti(doc)).toBeUndefined();
+    expect(detect(doc)).toBeUndefined();
   });
 
   it('skips a sold-out badge with aria-hidden="true"', () => {
@@ -157,7 +182,7 @@ describe('detectAvailabilityMulti — visibility gating', () => {
     `);
 
     // Act / Assert
-    expect(detectAvailabilityMulti(doc)).toBeUndefined();
+    expect(detect(doc)).toBeUndefined();
   });
 
   it('combined Dawn regression: structured InStock + OOS hasVariant + hidden badge → in_stock', () => {
@@ -176,7 +201,7 @@ describe('detectAvailabilityMulti — visibility gating', () => {
     `);
 
     // Act
-    const result = detectAvailabilityMulti(doc);
+    const result = detect(doc);
 
     // Assert — Strategy 0 resolves the top-level InStock; no hasVariant rollup, no decoy read
     expect(result).toBeDefined();

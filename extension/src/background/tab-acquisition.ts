@@ -5,9 +5,10 @@ import {
   removePendingTabCheck,
   updatePendingTabCheck,
 } from '../shared/storage';
-import { normalizeUrl } from '../shared/price';
+import { normalizeUrl, parsePrice } from '../shared/price';
 import { executeVariantActions } from '../shared/tab-automator';
 import type { CheckRunContext } from './check-context';
+import type { InjectedResult } from '../injected/price-extractor';
 import { hasSufficientObservation } from './observation-helpers';
 import { hasTabGroups } from '../shared/browser-capabilities';
 import { createLogger } from '../shared/logger';
@@ -73,7 +74,7 @@ export async function extractFromTab(
   // extraction on JS-heavy, bot-protected pages, which is the exact case the tab
   // path exists to handle.
   const captureFromTab = async (): Promise<{
-    liveResult: ScrapePriceResponse | null;
+    liveResult: InjectedResult | null;
     html: string | null;
   }> => {
     // Pass 1: Live-DOM extraction (structured data + selector)
@@ -105,12 +106,12 @@ export async function extractFromTab(
     });
 
     return {
-      liveResult: result as ScrapePriceResponse | null,
+      liveResult: result as InjectedResult | null,
       html: (html as string | null) ?? null,
     };
   };
 
-  let liveResult: ScrapePriceResponse | null;
+  let liveResult: InjectedResult | null;
   let html: string | null;
   try {
     ({ liveResult, html } = await raceWithDeadline(captureFromTab(), ctx, TAB_EXTRACT_TIMEOUT_MS));
@@ -125,15 +126,13 @@ export async function extractFromTab(
   }
 
   if (!html) {
-    return (
-      liveResult ?? {
-        price: null,
-        currency: null,
-        extractionMethod: null,
-        attempts: [],
-        error: 'Could not capture page HTML from tab',
-      }
-    );
+    return {
+      price: null,
+      currency: null,
+      extractionMethod: null,
+      attempts: [],
+      error: 'Could not capture page HTML from tab',
+    };
   }
 
   // Full extraction pipeline (structured extraction, stored recipe, platform_data,
@@ -153,7 +152,15 @@ export async function extractFromTab(
     availabilitySelector: params.availabilitySelector,
   });
 
-  if (liveResult?.price) {
+  // Clicks may select nothing, so ask the page. A product tracked only by ID stays unconfirmed.
+  const tracked = Object.entries(params.variantAttributes ?? {});
+  const showsTrackedVariant =
+    tracked.length > 0 &&
+    tracked.every(([name, value]) => liveResult?.selectedAttributes[name] === value);
+  const mayBeAnotherVariant =
+    pipelineResult.trackedVariant &&
+    !(showsTrackedVariant && pipelineResult.trackedVariant === 'unresolved');
+  if (liveResult?.price && parsePrice(liveResult.price) !== null && !mayBeAnotherVariant) {
     pipelineResult.price = liveResult.price;
     pipelineResult.currency = liveResult.currency ?? pipelineResult.currency;
     pipelineResult.extractionMethod = liveResult.extractionMethod;
@@ -288,7 +295,7 @@ function waitForTabComplete(tabId: number, timeoutMs: number): Promise<void> {
       finish(new Error('Tab load timeout'));
     }, timeoutMs);
 
-    const onUpdated = (id: number, info: chrome.tabs.TabChangeInfo) => {
+    const onUpdated = (id: number, info: chrome.tabs.OnUpdatedInfo) => {
       if (id !== tabId || info.status !== 'complete') return;
       finish('ok');
     };

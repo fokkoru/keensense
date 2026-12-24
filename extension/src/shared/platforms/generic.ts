@@ -1,5 +1,7 @@
 import type { DetectedVariant } from './types';
 import type { VariantAction } from '../types';
+import { isAvailable } from '../../domain/predicates';
+import { splitStockNote } from '../availability';
 import { variantStrategies } from './variant-strategies';
 import type { VariantSignal, VariantStrategy } from './variant-strategies';
 
@@ -31,7 +33,10 @@ export function detectGenericVariant(
   for (const strategy of strategies) {
     const prior = Array.from(winners.values());
     if (strategy.canRun && !strategy.canRun(sctx, prior)) continue;
-    for (const sig of strategy.detect(sctx)) {
+    for (const detected of strategy.detect(sctx)) {
+      const { value, stock } = splitStockNote(detected.value);
+      const isSoldOut = stock !== 'unknown' && !isAvailable(stock);
+      const sig = { ...detected, value, available: isSoldOut ? false : detected.available };
       const existing = winners.get(sig.axis);
       if (!existing) {
         winners.set(sig.axis, sig);

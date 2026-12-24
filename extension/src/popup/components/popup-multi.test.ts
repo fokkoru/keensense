@@ -27,13 +27,15 @@ function emptySignals(): ProductObservation['detectedSignals'] {
   };
 }
 
-function makeCandidate(overrides: { title?: string; price?: string } = {}): DetectedProduct {
+function makeCandidate(
+  overrides: { title?: string; price?: string; currency?: string } = {}
+): DetectedProduct {
   const observation: ProductObservation = {
     url: 'https://example.com/item',
     title: overrides.title ?? 'Item',
     price: {
       text: overrides.price ?? '10.00',
-      currency: 'USD',
+      currency: overrides.currency ?? 'USD',
       selector: null,
       method: 'schema_jsonld',
     },
@@ -97,5 +99,15 @@ describe('sortCandidates', () => {
     sortCandidates(original, 'name');
 
     expect(original.map((c) => c.observation.title)).toEqual(snapshot);
+  });
+
+  it('reads three decimals in the currencies that have them', () => {
+    const dinars = makeCandidate({ title: 'A', price: '12.500', currency: 'KWD' });
+    const other = makeCandidate({ title: 'B', price: '20.000', currency: 'KWD' });
+    const dollars = makeCandidate({ title: 'C', price: '100.00' });
+    const titles = sortCandidates([dollars, other, dinars], 'price-asc').map(
+      (c) => c.observation.title
+    );
+    expect(titles).toEqual(['A', 'B', 'C']);
   });
 });

@@ -6,7 +6,7 @@ import type {
   ProductMeta,
   SiteTechnicalProfile,
 } from './types';
-import type { VariantMatchInfo } from './extraction';
+import type { TrackedVariantStatus } from './extraction';
 import type { ProductObservation } from './observation';
 
 export const MSG = {
@@ -25,6 +25,7 @@ export const MSG = {
   DETECT_ON_CURRENT_TAB: 'DETECT_ON_CURRENT_TAB',
   PROBE_RESULT: 'PROBE_RESULT',
   RESUME_PERMITTED: 'RESUME_PERMITTED',
+  LLM_STORAGE: 'LLM_STORAGE',
 } as const;
 
 export interface PickElementMsg {
@@ -80,7 +81,8 @@ export interface ScrapePriceResponse {
   htmlSnippet?: string;
   html?: string;
   variantAttributes?: Record<string, string>;
-  variantMatch?: VariantMatchInfo;
+  /** When set, a price found by other means may belong to another variant. */
+  trackedVariant?: TrackedVariantStatus;
 }
 
 export interface ForceCheckMsg {
@@ -91,6 +93,11 @@ export interface ForceCheckOneMsg {
   type: typeof MSG.FORCE_CHECK_ONE;
   productId: string;
 }
+
+/** The offscreen document has no `chrome.storage`: it asks the service worker. */
+export type LlmStorageMsg = { type: typeof MSG.LLM_STORAGE } & (
+  { call: 'getLlmSettings' | 'getLlmTokensUsed' } | { call: 'recordLlmTokens'; tokens: number }
+);
 
 export interface EnrichProductMsg {
   type: typeof MSG.ENRICH_PRODUCT;
@@ -195,4 +202,5 @@ export type Message =
   | BadgeClearMsg
   | DetectOnCurrentTabMsg
   | ProbeResultMsg
-  | ResumePermittedMsg;
+  | ResumePermittedMsg
+  | LlmStorageMsg;

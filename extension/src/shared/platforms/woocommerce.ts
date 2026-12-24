@@ -1,3 +1,8 @@
+import { isAvailable } from '../../domain/predicates';
+import { combineAvailability } from '../availability';
+import { parsePrice } from '../price';
+import type { StockStatus } from '../types';
+import { withheldPrice } from './types';
 import type { PlatformModule, VariantPriceResult, DetectedVariant } from './types';
 
 function detect(doc: Document, html: string, _url: URL): boolean {
@@ -10,6 +15,21 @@ function detect(doc: Document, html: string, _url: URL): boolean {
   return wcProductForm || (wcDom && wcScript);
 }
 
+interface WooVariation {
+  variation_id: number;
+  display_price: number | string;
+  display_regular_price?: number | string;
+  is_in_stock: boolean;
+  /** The stock note. Its class tells a back order, which `is_in_stock` does not. */
+  availability_html?: string;
+  attributes: Record<string, string>;
+}
+
+/** Plugins may write prices as text: "19.99", "19,99 €". */
+function toAmount(raw: number | string | undefined): number | null {
+  return Number(raw) || parsePrice(String(raw));
+}
+
 function extractVariantPrice(
   doc: Document,
   _html: string,
@@ -20,63 +40,76 @@ function extractVariantPrice(
   const dataAttr = form?.getAttribute('data-product_variations');
   if (!dataAttr) return null;
 
+  let variations: WooVariation[] | false;
   try {
-    const variations = JSON.parse(dataAttr) as Array<{
-      variation_id: number;
-      display_price: number;
-      display_regular_price?: number;
-      is_in_stock: boolean;
-      backorders_allowed: boolean;
-      attributes: Record<string, string>;
-    }>;
-
-    if (variantId) {
-      const match = variations.find((v) => String(v.variation_id) === variantId);
-      if (match) {
-        const regularPrice = match.display_regular_price;
-        const listPrice =
-          regularPrice && regularPrice > match.display_price ? String(regularPrice) : null;
-        return {
-          price: match.display_price,
-          currency: null,
-          availability: match.is_in_stock
-            ? 'in_stock'
-            : match.backorders_allowed
-              ? 'back_order'
-              : 'out_of_stock',
-          listPrice,
-        };
-      }
-    }
-
-    if (variantAttributes) {
-      const match = variations.find((v) =>
-        Object.entries(variantAttributes).every(
-          ([key, value]) =>
-            v.attributes[key] === value || v.attributes[`attribute_${key}`] === value
-        )
-      );
-      if (match) {
-        const regularPrice = match.display_regular_price;
-        const listPrice =
-          regularPrice && regularPrice > match.display_price ? String(regularPrice) : null;
-        return {
-          price: match.display_price,
-          currency: null,
-          availability: match.is_in_stock
-            ? 'in_stock'
-            : match.backorders_allowed
-              ? 'back_order'
-              : 'out_of_stock',
-          listPrice,
-        };
-      }
-    }
+    variations = JSON.parse(dataAttr);
   } catch {
-    /* parse error */
+    return null;
+  }
+  // `false` when the product has too many variations to inline
+  if (!Array.isArray(variations)) return null;
+
+  // WooCommerce then says that the product is out of stock.
+  if (variations.length === 0) return withheldPrice('out_of_stock');
+
+  const attributes = Object.entries(variantAttributes ?? {});
+  if (!variantId && attributes.length === 0) return null;
+
+  const valueOf = (v: WooVariation, key: string): string | undefined =>
+    v.attributes[key] ?? v.attributes[`attribute_${key}`];
+  const byId = variations.filter((v) => String(v.variation_id) === variantId);
+  const fitting =
+    byId.length > 0 || attributes.length === 0
+      ? byId
+      : variations.filter((v) =>
+          // '' means any value
+          attributes.every(([key, value]) => {
+            const own = valueOf(v, key);
+            return own === value || own === '';
+          })
+        );
+
+  if (fitting.length === 0) {
+    const isKnown = attributes.every(([key]) => variations.some((v) => valueOf(v, key) != null));
+    if (!isKnown && !variantId) return null;
+    // The form offers the options of all variations, also of sold-out ones that the store hides. A
+    // store that lists sold-out ones hides none: the variation is unpublished or has no price.
+    const isOffered = ([key, value]: [string, string]) =>
+      Array.from(form!.querySelectorAll('select')).some(
+        (select) =>
+          select.name.replace('attribute_', '') === key.replace('attribute_', '') &&
+          Array.from(select.options).some((option) => option.value === value)
+      );
+    const isHidden =
+      attributes.length > 0 &&
+      attributes.every(isOffered) &&
+      variations.every((v) => v.is_in_stock);
+    return withheldPrice(isHidden ? 'out_of_stock' : 'unknown');
   }
 
-  return null;
+  // With every option chosen, WooCommerce takes the first that fits.
+  const isFullChoice = attributes.length >= Object.keys(fitting[0].attributes).length;
+  const matches = isFullChoice ? fitting.slice(0, 1) : fitting;
+  const stockOf = (v: WooVariation): StockStatus => {
+    if (!v.is_in_stock) return 'out_of_stock';
+    return v.availability_html?.includes('available-on-backorder') ? 'back_order' : 'in_stock';
+  };
+  const availability = combineAvailability(matches.map(stockOf));
+  // A half-made choice fits several variations: price one that has this stock.
+  const match = matches.find((v) => stockOf(v) === availability)!;
+  const price = toAmount(match.display_price);
+  if (price === null) {
+    // WooCommerce sells no variation without a price. A text it cannot read may still be one.
+    const hasPrice = !!match.display_price || !isAvailable(availability);
+    return withheldPrice(hasPrice ? availability : 'unknown');
+  }
+  const regularPrice = toAmount(match.display_regular_price) ?? 0;
+  return {
+    price,
+    currency: null,
+    availability,
+    listPrice: regularPrice > price ? regularPrice.toFixed(2) : null,
+  };
 }
 
 function detectVariantState(doc: Document, _url: URL): DetectedVariant {
@@ -100,7 +133,8 @@ function detectVariantState(doc: Document, _url: URL): DetectedVariant {
   const variationIdInput = doc.querySelector(
     'input[name="variation_id"]'
   ) as HTMLInputElement | null;
-  const variantId = variationIdInput?.value || null;
+  // "0" while an option is not chosen
+  const variantId = variationIdInput?.value.replace(/^0$/, '') || null;
 
   if (actions.length > 0) {
     actions.push({

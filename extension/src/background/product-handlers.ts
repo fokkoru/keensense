@@ -40,6 +40,7 @@ import { cacheHtml, getCachedHtml } from './html-cache';
 import { hasHostPermission } from './permissions';
 import type { PlatformAdapter, ScrapeRequest } from './platform';
 import { createLogger } from '../shared/logger';
+import { isLlmActive } from '../domain/predicates';
 
 const log = createLogger('product-handlers');
 
@@ -142,7 +143,7 @@ async function runBootstrapPipeline(
     }
 
     const llmSettings = await getLlmSettings();
-    if (llmSettings.llmEnabled && llmSettings.apiKey) {
+    if (isLlmActive(llmSettings)) {
       const html = getCachedHtml(product.url) ?? '';
       const enrichment = await adapter.enrichProduct(product.url, html);
       if (enrichment) await saveEnrichment(product.id, enrichment);

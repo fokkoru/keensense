@@ -1,3 +1,4 @@
+import { withheldPrice } from './types';
 import type { PlatformModule, VariantPriceResult, DetectedVariant } from './types';
 
 function detect(doc: Document, _html: string, _url: URL): boolean {
@@ -8,162 +9,218 @@ function detect(doc: Document, _html: string, _url: URL): boolean {
   );
 }
 
-function availabilityFromShopifyVariant(variant: {
+interface ShopifyVariant {
+  id: number | string;
+  price: unknown;
+  compare_at_price?: unknown;
   available?: unknown;
-}): 'in_stock' | 'out_of_stock' | undefined {
-  if (variant.available === true) return 'in_stock';
-  if (variant.available === false) return 'out_of_stock';
-  return undefined;
+  option1?: unknown;
+  option2?: unknown;
+  option3?: unknown;
 }
 
-interface ShopifyVariantInfo {
-  variant: Record<string, unknown>;
+interface ShopifyProductData {
+  variants: ShopifyVariant[];
+  /** Lower-case option names in `option1`…`option3` order. */
+  optionNames: string[];
   currency: string | null;
+  handle?: unknown;
+  /** Some variants of the product may be left out. */
+  isPartial: boolean;
+  /** Shopify or the theme marks this as the product the page sells. */
+  isMarked?: boolean;
 }
 
-function findShopifyVariantById(
+/** Liquid's `product.variants` returns no more than this. */
+const MAX_LISTED_VARIANTS = 250;
+
+function isShopifyVariant(value: unknown): value is ShopifyVariant {
+  return typeof value === 'object' && value !== null && 'id' in value && 'price' in value;
+}
+
+/**
+ * Themes inline the product, `{ product }`, the list of variants or, like Dawn, only the selected
+ * variant. Each shape is read into the same form.
+ */
+function readProductData(data: unknown): ShopifyProductData | null {
+  if (isShopifyVariant(data) && 'available' in data && !('variants' in data)) {
+    return { variants: [data], optionNames: [], currency: null, isPartial: true };
+  }
+  const product = Array.isArray(data)
+    ? { variants: data }
+    : ((data as { product?: unknown } | null)?.product ?? data);
+  const { variants, options, currency, handle } = (product ?? {}) as {
+    variants?: unknown;
+    handle?: unknown;
+    options?: unknown;
+    currency?: unknown;
+  };
+  if (!Array.isArray(variants) || variants.length === 0 || !variants.every(isShopifyVariant)) {
+    return null;
+  }
+  return {
+    variants,
+    optionNames: (Array.isArray(options) ? options : []).map((o: string | { name?: string }) =>
+      optionName(typeof o === 'string' ? o : String(o?.name ?? ''))
+    ),
+    currency: typeof currency === 'string' ? currency : null,
+    handle,
+    isPartial: variants.length >= MAX_LISTED_VARIANTS,
+  };
+}
+
+function findProductData(doc: Document, html: string, url: URL): ShopifyProductData[] {
+  const handle = url.pathname.match(/\/products\/([^/]+)/)?.[1];
+  const sources = Array.from(doc.querySelectorAll('script[type="application/json"]'), (script) => ({
+    text: script.textContent ?? '',
+    isMarked: script.hasAttribute('data-selected-variant'),
+  }));
+  // Shopify itself inlines `var meta = {…}` with the page's product. It has no stock and no options.
+  const meta = html.match(/var\s+meta\s*=\s*(\{[\s\S]*?"product"[\s\S]*?\});/);
+  if (meta) sources.unshift({ text: meta[1], isMarked: true });
+
+  const found: ShopifyProductData[] = [];
+  for (const { text, isMarked } of sources) {
+    try {
+      const data = readProductData(JSON.parse(text));
+      if (data) found.push({ ...data, isMarked: isMarked || (!!handle && data.handle === handle) });
+    } catch {
+      /* not JSON */
+    }
+  }
+  return found;
+}
+
+/**
+ * The same variant may be inlined more than once, and a half-made choice fits several: one in stock
+ * wins, then one that states its stock.
+ */
+function findVariant(
+  products: ShopifyProductData[],
+  matches: (variant: ShopifyVariant, product: ShopifyProductData) => boolean
+): { variant: ShopifyVariant; currency: string | null } | undefined {
+  const hits = products.flatMap((product) =>
+    product.variants
+      .filter((variant) => matches(variant, product))
+      .map((variant) => ({ variant, currency: product.currency }))
+  );
+  return (
+    hits.find((hit) => hit.variant.available === true) ??
+    hits.find((hit) => hit.variant.available === false) ??
+    hits[0]
+  );
+}
+
+function idsInCartForms(doc: Document): string[] {
+  return Array.from(
+    doc.querySelectorAll<HTMLInputElement>('form[action*="/cart/add"] [name="id"]'),
+    (field) => field.value
+  );
+}
+
+/**
+ * The copies of the product the page sells. Pages inline related products too, in any order. Empty
+ * when nothing on the page tells which is the main one.
+ */
+function mainProduct(doc: Document, products: ShopifyProductData[]): ShopifyProductData[] {
+  const idsOf = (product: ShopifyProductData) => product.variants.map((v) => String(v.id));
+  const copiesOf = (ids: string[]) =>
+    products.filter((product) => idsOf(product).some((id) => ids.includes(id)));
+
+  const marked = products.find((product) => product.isMarked);
+  if (marked) return copiesOf(idsOf(marked));
+
+  const sold = copiesOf(idsInCartForms(doc));
+  const candidates = sold.length > 0 ? sold : products;
+  const copies = candidates.length > 0 ? copiesOf(idsOf(candidates[0])) : [];
+  return candidates.every((product) => copies.includes(product)) ? copies : [];
+}
+
+/** "Color: Red" and "options[Color]" both name the option "color". */
+function optionName(raw: string): string {
+  const inBrackets = raw.match(/^options?\[(.+)\]$/)?.[1];
+  return (inBrackets ?? raw.split(':')[0]).trim().toLowerCase();
+}
+
+function hasAttributes(
+  variant: ShopifyVariant,
+  product: ShopifyProductData,
+  attributes: Record<string, string>
+): boolean {
+  const normalize = (value: unknown) =>
+    String(value ?? '')
+      .trim()
+      .toLowerCase();
+  const names = product.optionNames;
+  const values = [variant.option1, variant.option2, variant.option3].map(normalize);
+  return Object.entries(attributes).every(([name, value]) =>
+    // A variant inlined without its product has values but no option names.
+    names.length > 0
+      ? values[names.indexOf(optionName(name))] === normalize(value)
+      : values.includes(normalize(value))
+  );
+}
+
+/**
+ * The store no longer lists the variant, which was not found by its ID or attributes. Then no price
+ * on the page is its own. Null when the page does not prove that.
+ */
+function readRemovedVariant(
   doc: Document,
-  html: string,
-  variantId: string
-): ShopifyVariantInfo | null {
-  const scripts = doc.querySelectorAll('script[type="application/json"]');
-  for (const script of scripts) {
-    try {
-      const data = JSON.parse(script.textContent ?? '');
-      // Top-level { variants: [...] } shape (e.g. <script id="product-json">)
-      if (
-        data &&
-        typeof data === 'object' &&
-        Array.isArray(data.variants) &&
-        data.variants.length > 0 &&
-        typeof data.variants[0]?.id !== 'undefined' &&
-        typeof data.variants[0]?.price !== 'undefined'
-      ) {
-        const variant = data.variants.find(
-          (v: { id: number | string }) => String(v.id) === variantId
-        );
-        if (variant) return { variant, currency: data.currency ?? null };
-      }
-      // Nested { product: { variants: [...] } } shape
-      if (data?.product?.variants) {
-        const variant = data.product.variants.find(
-          (v: { id: number | string }) => String(v.id) === variantId
-        );
-        if (variant) return { variant, currency: data.product.currency ?? null };
-      }
-    } catch {
-      /* not the right script tag */
-    }
-  }
+  copies: ShopifyProductData[],
+  variantId: string | undefined,
+  attributes: Record<string, string> | undefined
+): VariantPriceResult | null {
+  const inForms = idsInCartForms(doc);
+  const isMain =
+    copies.some((product) => product.isMarked) ||
+    (inForms.length > 0 &&
+      inForms.every((id) => copies.some((p) => p.variants.some((v) => String(v.id) === id))));
+  const complete = copies.filter((product) => !product.isPartial);
+  const wouldShow = (product: ShopifyProductData) => {
+    if (variantId) return true;
+    return Object.keys(attributes ?? {}).every((name) =>
+      product.optionNames.includes(optionName(name))
+    );
+  };
+  if (!isMain || !complete.some(wouldShow)) return null;
+  const isSoldOut = complete.some((p) => p.variants.every((v) => v.available === false));
+  return withheldPrice(isSoldOut ? 'out_of_stock' : 'unknown');
+}
 
-  // var meta regex fallback (some Shopify themes inline meta in a <script>)
-  const productJsonMatch = html.match(/var\s+meta\s*=\s*(\{[\s\S]*?"product"[\s\S]*?\});/);
-  if (productJsonMatch) {
-    try {
-      const meta = JSON.parse(productJsonMatch[1]);
-      const variants = meta?.product?.variants;
-      if (Array.isArray(variants)) {
-        const variant = variants.find((v: { id: number | string }) => String(v.id) === variantId);
-        if (variant) return { variant, currency: null };
-      }
-    } catch {
-      /* parse error */
-    }
-  }
-
-  return null;
+/** Themes inline prices in cents. `/products.json` writes amounts: "19.99". */
+function toAmount(price: unknown): number | null {
+  const value = typeof price === 'string' ? parseFloat(price) : price;
+  if (typeof value !== 'number' || Number.isNaN(value)) return null;
+  const isAmount = !Number.isInteger(value) || String(price).includes('.');
+  return isAmount ? value : value / 100;
 }
 
 function extractVariantPrice(
   doc: Document,
   html: string,
   variantId: string | undefined,
-  variantAttributes: Record<string, string> | undefined
+  variantAttributes: Record<string, string> | undefined,
+  url: URL
 ): VariantPriceResult | null {
   if (!variantId && !variantAttributes) return null;
 
-  if (variantId) {
-    const found = findShopifyVariantById(doc, html, variantId);
-    if (found) {
-      const variant = found.variant as {
-        price: number | string;
-        compare_at_price?: number | string | null;
-        available?: unknown;
-      };
-      const compareAtPrice = variant.compare_at_price;
-      const listPrice = compareAtPrice
-        ? String(
-            (typeof compareAtPrice === 'string' ? parseInt(compareAtPrice, 10) : compareAtPrice) /
-              100
-          )
-        : null;
-      return {
-        price:
-          typeof variant.price === 'string'
-            ? parseInt(variant.price, 10) / 100
-            : variant.price / 100,
-        currency: found.currency,
-        availability: availabilityFromShopifyVariant(variant),
-        listPrice,
-      };
-    }
-  }
+  const products = findProductData(doc, html, url);
+  const copies = mainProduct(doc, products);
+  const found =
+    findVariant(products, (v) => String(v.id) === variantId) ??
+    (variantAttributes && findVariant(copies, (v, p) => hasAttributes(v, p, variantAttributes)));
+  if (!found) return readRemovedVariant(doc, copies, variantId, variantAttributes);
 
-  // Attribute-based matching via option1/option2/option3
-  if (variantAttributes) {
-    const scripts = doc.querySelectorAll('script[type="application/json"]');
-    for (const script of scripts) {
-      try {
-        const data = JSON.parse(script.textContent ?? '');
-        if (data?.product?.variants && Array.isArray(data.product?.options)) {
-          const optionMap = new Map<string, number>();
-          for (const opt of data.product.options as Array<{
-            name: string;
-            position: number;
-          }>) {
-            optionMap.set(opt.name.toLowerCase().trim(), opt.position);
-          }
-
-          const variant = data.product.variants.find((v: Record<string, unknown>) =>
-            Object.entries(variantAttributes).every(([attrName, attrValue]) => {
-              const position = optionMap.get(attrName.toLowerCase().trim());
-              if (!position) return false;
-              const optionKey = `option${position}`;
-              return (
-                String(v[optionKey] ?? '')
-                  .toLowerCase()
-                  .trim() === attrValue.toLowerCase().trim()
-              );
-            })
-          );
-
-          if (variant) {
-            const compareAtPrice = variant.compare_at_price;
-            const listPrice = compareAtPrice
-              ? String(
-                  (typeof compareAtPrice === 'string'
-                    ? parseInt(compareAtPrice, 10)
-                    : compareAtPrice) / 100
-                )
-              : null;
-            return {
-              price:
-                typeof variant.price === 'string'
-                  ? parseInt(variant.price, 10) / 100
-                  : variant.price / 100,
-              currency: data.product.currency ?? null,
-              availability: availabilityFromShopifyVariant(variant),
-              listPrice,
-            };
-          }
-        }
-      } catch {
-        /* not the right script tag */
-      }
-    }
-  }
-
-  return null;
+  const { price, compare_at_price: compareAtPrice, available } = found.variant;
+  return {
+    price: toAmount(price),
+    currency: found.currency,
+    availability:
+      typeof available === 'boolean' ? (available ? 'in_stock' : 'out_of_stock') : undefined,
+    // 0 when the variant was never reduced
+    listPrice: (toAmount(compareAtPrice) || undefined)?.toFixed(2) ?? null,
+  };
 }
 
 function detectVariantState(doc: Document, url: URL): DetectedVariant {
@@ -206,15 +263,13 @@ function detectVariantState(doc: Document, url: URL): DetectedVariant {
     });
   }
 
-  let selectedVariantAvailable: boolean | null = null;
-  if (variantId) {
-    const found = findShopifyVariantById(doc, doc.documentElement.outerHTML, variantId);
-    if (found) {
-      const av = (found.variant as { available?: unknown }).available;
-      if (av === true) selectedVariantAvailable = true;
-      else if (av === false) selectedVariantAvailable = false;
-    }
-  }
+  const available =
+    variantId &&
+    findVariant(
+      findProductData(doc, doc.documentElement.outerHTML, url),
+      (v) => String(v.id) === variantId
+    )?.variant.available;
+  const selectedVariantAvailable = typeof available === 'boolean' ? available : null;
 
   return { variantId, attributes, actions, selectedVariantAvailable };
 }

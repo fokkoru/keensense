@@ -1,12 +1,12 @@
 import { parsePrice } from '../shared/price';
-import { extractStructuredPrice } from '../shared/extraction';
 import { getShadowHost, cleanupHost } from './shadow-host';
-import { detectAvailabilityMulti, getPageMeta } from './page-extraction';
+import { getPageMeta } from './page-extraction';
+import { gatherProductObservation } from './gather-observation';
 import { showDetectionBanner } from './detection-banner';
 import { showAvailabilityBanner } from './availability-banner';
 import { startPicker } from './element-picker';
 
-function start() {
+async function start() {
   const isRepick = document.documentElement.dataset.keensenseRepick === 'true';
   if (isRepick) {
     delete document.documentElement.dataset.keensenseRepick;
@@ -15,26 +15,28 @@ function start() {
     return;
   }
 
-  const detected = extractStructuredPrice(document, { pageUrl: location.href });
-  const hasValidDetection = detected !== null && parsePrice(detected.price) !== null;
+  const { price, title, availability } = await gatherProductObservation(document, location.href, {
+    runStructuredExtraction: true,
+  });
+  const detected =
+    price.text !== null && price.method !== null && parsePrice(price.text) !== null
+      ? { price: price.text, currency: price.currency, method: price.method }
+      : null;
 
-  if (!isRepick && hasValidDetection && detected) {
-    showDetectionBanner(detected);
+  if (!isRepick && detected) {
+    showDetectionBanner({ ...detected, title: title ?? undefined });
     return;
   }
 
   if (!isRepick) {
-    const signal = detectAvailabilityMulti(document);
-    const meta = getPageMeta();
-    if (signal && signal.status !== 'in_stock') {
-      showAvailabilityBanner(signal.rawText, meta, signal.selector, signal.status);
+    const { classified, text, selector } = availability;
+    if (classified && classified !== 'in_stock') {
+      showAvailabilityBanner(text ?? classified, getPageMeta(), selector ?? undefined, classified);
       return;
     }
   }
 
-  const hint =
-    hasValidDetection && detected ? { price: detected.price, currency: detected.currency } : null;
-  startPicker('Click the correct price element \u00b7 Esc to cancel', hint);
+  startPicker('Click the correct price element \u00b7 Esc to cancel', detected);
 }
 
 start();

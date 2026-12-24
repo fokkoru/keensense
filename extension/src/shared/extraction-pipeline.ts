@@ -5,17 +5,26 @@ import type {
   ExtractionMethod,
   SiteTechnicalProfile,
   ProductMeta,
+  StockStatus,
 } from './types';
-import { extractWithLog, extractProductMeta, normalizeAvailability } from './extraction';
+import {
+  extractWithLog,
+  extractProductMeta,
+  isPageOfVariant,
+  type ExtractionResult,
+  type TrackedVariantStatus,
+} from './extraction';
 import { classifyText } from './availability';
 import { executeStoredRecipe, extractViaLlm } from './llm-extraction';
 import { isChromeAiAvailable, extractViaChromeAi } from './chrome-ai';
 import { pruneHtml } from './html-prune';
 import { parsePrice, extractDomain, inferIsoCurrency } from './price';
 import { getLlmSettings } from './storage';
+import { isAvailable, isLlmActive } from '../domain/predicates';
 import { profileSite } from './site-profiler';
 import { detectCountry } from './country-detector';
 import { extractVariantPrice, findPlatform } from './platforms';
+import { withPlatformData } from './platform-data';
 import { fetchHtml, DEFAULT_FETCH_TIMEOUT_MS } from './fetch-html';
 
 interface NavigatorUABrand {
@@ -79,7 +88,8 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
   let technicalProfile: SiteTechnicalProfile | undefined;
   let meta: ProductMeta | undefined;
   let country: string | undefined;
-  let availability: string | undefined;
+  let availability: StockStatus | undefined;
+  let trackedVariant: TrackedVariantStatus | undefined;
 
   try {
     const doc = new DOMParser().parseFromString(input.html, 'text/html');
@@ -93,18 +103,19 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
       return resp;
     };
 
+    const isOneVariant = () => !!trackedVariant || !!result?.variantMatch;
+
     // Single builder for every success return: closes over the shared envelope
     // (attempts, meta, technicalProfile, country, outer availability, httpStatus) so
-    // each branch passes only its method-specific fields. listPrice and availability
-    // fall back to meta/outer values, matching the per-branch behavior they replaced.
+    // each branch passes only its method-specific fields. The list price of the product
+    // is not that of a tracked variant, and structured stock beats stock read from text.
     const success = (fields: {
       price: string | null;
       currency: string | null;
       extractionMethod: ExtractionMethod;
       listPrice?: string | null;
-      availability?: string;
+      availability?: string | null;
       variantAttributes?: Record<string, string>;
-      variantMatch?: ScrapePriceResponse['variantMatch'];
       newRecipe?: ScrapePriceResponse['newRecipe'];
     }): ScrapePriceResponse =>
       finalize({
@@ -114,15 +125,32 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
         attempts,
         error: null,
         meta,
-        listPrice: fields.listPrice ?? meta?.listPrice ?? null,
-        availability: fields.availability ?? availability,
+        listPrice: fields.listPrice ?? (isOneVariant() ? null : meta?.listPrice) ?? null,
+        availability:
+          availability === 'unknown' ? (fields.availability ?? availability) : availability,
         ...(fields.variantAttributes ? { variantAttributes: fields.variantAttributes } : {}),
-        ...(fields.variantMatch ? { variantMatch: fields.variantMatch } : {}),
+        ...(trackedVariant ? { trackedVariant } : {}),
         ...(fields.newRecipe ? { newRecipe: fields.newRecipe } : {}),
         technicalProfile,
         country,
         httpStatus: input.httpStatus,
       });
+
+    const withoutPrice = (error: string | null): ScrapePriceResponse => ({
+      price: null,
+      currency: null,
+      extractionMethod: null,
+      attempts,
+      error,
+      meta,
+      listPrice: (isOneVariant() ? null : meta?.listPrice) ?? null,
+      availability,
+      ...(trackedVariant ? { trackedVariant } : {}),
+      technicalProfile,
+      country,
+      httpStatus: input.httpStatus,
+      htmlSnippet: extractBodySnippet(input.html),
+    });
 
     const domain = extractDomain(input.url);
     technicalProfile = profileSite({
@@ -134,16 +162,23 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
       httpStatus: input.httpStatus,
     });
 
-    const extracted = extractWithLog(doc, {
+    const variantContext = {
       pageUrl: input.url,
+      variantId: input.variantId,
       variantAttributes: input.variantAttributes,
-    });
+    };
+    const extracted = extractWithLog(doc, variantContext);
     attempts = extracted.attempts;
-    const result = extracted.result;
     meta = extractProductMeta(doc);
-    availability = normalizeAvailability(meta?.availability);
+    let { result } = extracted;
+    ({ availability, trackedVariant } = extracted);
 
-    if (availability === 'unknown' && input.availabilitySelector) {
+    const showsTrackedVariant = isPageOfVariant(variantContext, result);
+    if (
+      availability === 'unknown' &&
+      (!trackedVariant || (trackedVariant === 'listed' && showsTrackedVariant)) &&
+      input.availabilitySelector
+    ) {
       try {
         const el = doc.querySelector(input.availabilitySelector);
         if (el) {
@@ -180,38 +215,48 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
     // internally; marketplace platforms that don't return the buy-box price
     // regardless.
     const platformModule = findPlatform(technicalProfile.platform);
-    if (platformModule) {
-      const variantResult = extractVariantPrice(
+    const platformData =
+      platformModule &&
+      extractVariantPrice(
         doc,
         input.html,
         input.variantId,
         input.variantAttributes,
-        platformModule
+        platformModule,
+        new URL(input.url)
       );
-      if (variantResult?.price !== null && variantResult) {
-        const rawDataLabel = input.variantId
+    ({ result, availability, trackedVariant } = withPlatformData(
+      { ...extracted, availability },
+      platformData,
+      variantContext
+    ));
+    const isPlatformPrice = result?.method === 'platform_data';
+    if (result && isPlatformPrice) {
+      attempts.push({
+        method: 'platform_data',
+        success: true,
+        rawData: input.variantId
           ? `variant:${input.variantId}`
           : input.variantAttributes
             ? `variant:${JSON.stringify(input.variantAttributes)}`
-            : `default:${platformModule.id}`;
-        const attempt: ExtractionAttempt = {
-          method: 'platform_data',
-          success: true,
-          rawData: rawDataLabel,
-          price: String(variantResult.price),
-          currency: variantResult.currency,
-          error: null,
-          availability: variantResult.availability ?? availability,
-        };
-        attempts.push(attempt);
-        return success({
-          price: String(variantResult.price),
-          currency: variantResult.currency,
-          extractionMethod: 'platform_data',
-          listPrice: variantResult.listPrice,
-          availability: variantResult.availability ?? availability,
-        });
-      }
+            : `default:${platformModule!.id}`,
+        price: result.price,
+        currency: result.currency,
+        error: null,
+        availability,
+      });
+    }
+
+    const fromPageData = (found: ExtractionResult) =>
+      success({
+        price: found.price,
+        currency: found.currency,
+        extractionMethod: found.method,
+        listPrice: found.listPrice,
+        variantAttributes: found.variantAttributes,
+      });
+    if (trackedVariant || isPlatformPrice) {
+      return result ? fromPageData(result) : withoutPrice(null);
     }
 
     // If preferred method is recipe or selector, try it for early exit
@@ -224,7 +269,7 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
           currency: recipeResult.currency,
           extractionMethod: 'recipe',
           listPrice: recipeResult.listPrice,
-          availability: recipeResult.attempt.availability ?? availability,
+          availability: recipeResult.attempt.availability,
         });
       }
     }
@@ -260,7 +305,7 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
           currency: recipeResult.currency,
           extractionMethod: 'recipe',
           listPrice: recipeResult.listPrice,
-          availability: recipeResult.attempt.availability ?? availability,
+          availability: recipeResult.attempt.availability,
         });
       }
     }
@@ -275,7 +320,7 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
           currency: domainRecipeResult.currency,
           extractionMethod: 'recipe',
           listPrice: domainRecipeResult.listPrice,
-          availability: domainRecipeResult.attempt.availability ?? availability,
+          availability: domainRecipeResult.attempt.availability,
         });
       }
     }
@@ -298,17 +343,7 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
       });
     }
 
-    if (result) {
-      return success({
-        price: result.price,
-        currency: result.currency,
-        extractionMethod: result.method,
-        listPrice: result.listPrice,
-        availability: result.availability ? normalizeAvailability(result.availability) : undefined,
-        variantAttributes: result.variantAttributes,
-        variantMatch: result.variantMatch,
-      });
-    }
+    if (result) return fromPageData(result);
 
     if (selectorEl) {
       return success({
@@ -318,14 +353,24 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
       });
     }
 
+    // A sold-out product may state no price. The one an AI finds is then of another product.
+    if (!isAvailable(availability)) return withoutPrice('no_price_found');
+
     // Try Chrome Built-in AI (free, local)
-    const settings = await getLlmSettings();
-    if (settings.chromeAiEnabled && (await isChromeAiAvailable())) {
+    const { chromeAiEnabled } = await getLlmSettings();
+    if (chromeAiEnabled && (await isChromeAiAvailable())) {
       try {
         const aiStart = performance.now();
         const prunedForAi = pruneHtml(input.html);
         const aiResult = await extractViaChromeAi(prunedForAi);
-        const aiPrice = aiResult.price ? parsePrice(aiResult.price) : null;
+        const found = aiResult.price ? parsePrice(aiResult.price) : null;
+        // The model may make a price up or repeat the one from its prompt.
+        const pageText = prunedForAi.replaceAll('&nbsp;', ' ');
+        // The second pattern is for "1 299,00" and "1'299.00".
+        const isOnPage = [/\d(?:[\d.,]*\d)?/g, /\d{1,3}(?:[\s'’]\d{3})+(?:[.,]\d+)?/g]
+          .flatMap((pattern) => pageText.match(pattern) ?? [])
+          .some((n) => parsePrice(n) === found);
+        const aiPrice = isOnPage ? found : null;
         attempts.push({
           method: 'llm',
           success: aiPrice !== null,
@@ -350,7 +395,9 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
     }
 
     // All traditional methods failed — try cloud LLM if allowed
-    if (input.allowLlmRegeneration && settings.llmEnabled && settings.apiKey) {
+    // Read again: the built-in AI takes a while, and the user may have turned the cloud off.
+    const settings = await getLlmSettings();
+    if (input.allowLlmRegeneration && isLlmActive(settings)) {
       const llmResult = await extractViaLlm(doc, input.html, settings, input.signal);
       attempts.push(llmResult.attempt);
       if (llmResult.price) {
@@ -359,27 +406,14 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
           currency: llmResult.currency,
           extractionMethod: 'llm',
           listPrice: llmResult.listPrice,
-          availability: llmResult.attempt.availability ?? availability,
+          availability: llmResult.attempt.availability,
           newRecipe: llmResult.recipe ?? undefined,
         });
       }
     }
 
     const blockedByChallenge = technicalProfile?.backgroundFetchBlocked === true;
-    return {
-      price: null,
-      currency: null,
-      extractionMethod: null,
-      attempts,
-      error: blockedByChallenge ? 'captcha_blocked' : 'no_price_found',
-      meta,
-      listPrice: meta?.listPrice ?? null,
-      availability,
-      technicalProfile,
-      country,
-      httpStatus: input.httpStatus,
-      htmlSnippet: extractBodySnippet(input.html),
-    };
+    return withoutPrice(blockedByChallenge ? 'captcha_blocked' : 'no_price_found');
   } catch (e: unknown) {
     // A run-deadline abort (external signal, e.g. during the LLM call) is not a
     // product failure — propagate so the orchestrator skips without penalizing.

@@ -139,7 +139,7 @@ describe('detectBotSignals', () => {
 
   it('cloudflare-challenge body marks isChallenge=true', () => {
     // Arrange
-    const html = '<html><body>challenge-platform turnstile</body></html>';
+    const html = '<html><body><script>window._cf_chl_opt = {}</script></body></html>';
     const doc = makeDoc(html);
 
     // Act
@@ -149,6 +149,30 @@ describe('detectBotSignals', () => {
     expect(signals.isChallenge).toBe(true);
     expect(signals.challengeKind).toBe('cloudflare-challenge');
     expect(signals.vendors).toContain('cloudflare-challenge');
+  });
+
+  it('reads the Cloudflare challenge from its response header', () => {
+    const html = '<html><body></body></html>';
+    const response = { headers: { 'cf-mitigated': 'challenge' } };
+    const signals = detectBotSignals({ doc: makeDoc(html), html, response, platform: null });
+    expect(signals.isChallenge).toBe(true);
+  });
+
+  it('is not a challenge when Cloudflare reports that the store is down', () => {
+    const html = '<html><body><div id="cf-error-details">Connection timed out</div></body></html>';
+    // A page read from a tab has no HTTP status.
+    for (const response of [{ status: 522 }, {}]) {
+      const signals = detectBotSignals({ doc: makeDoc(html), html, response, platform: null });
+      expect(signals.isChallenge).toBe(false);
+    }
+  });
+
+  it('is not a challenge when a product page loads Cloudflare scripts or a Turnstile form', () => {
+    const html = `<html><body><h1>Bottle</h1>
+      <script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>
+      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script></body></html>`;
+    const signals = detectBotSignals({ doc: makeDoc(html), html, response: {}, platform: null });
+    expect(signals.isChallenge).toBe(false);
   });
 
   it('platform detectChallenge augments without losing vendors', () => {

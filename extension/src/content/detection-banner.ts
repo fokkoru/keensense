@@ -1,7 +1,7 @@
 import { generateSelector } from '../utils/selector';
-import { parsePrice, extractCurrency, extractDomain } from '../shared/price';
+import { parseMoney, parsePrice, extractCurrency, extractDomain } from '../shared/price';
 import { MSG } from '../shared/messages';
-import type { ExtractionMethod } from '../shared/types';
+import type { ExtractionMethod, StorageData } from '../shared/types';
 import type { ElementSelectedResponse } from '../shared/messages';
 import { discountPercent } from '../domain/predicates';
 import { getHost, cleanupHost } from './shadow-host';
@@ -22,7 +22,7 @@ export async function showDetectionBanner(detected: {
   title?: string;
 }) {
   const root = getHost();
-  const parsedPrice = parsePrice(detected.price);
+  const parsedPrice = parseMoney(detected.price, { isoCurrency: detected.currency }).amount;
 
   // Load store profile for returning store recognition and currency fallback
   const bannerDomain = extractDomain(window.location.href);
@@ -32,7 +32,7 @@ export async function showDetectionBanner(detected: {
     intelligence?: { currency?: string | null };
   } | null = null;
   try {
-    const storeProfileData = await chrome.storage.local.get('storeProfiles');
+    const storeProfileData = await chrome.storage.local.get<StorageData>('storeProfiles');
     bannerStoreProfile = storeProfileData.storeProfiles?.[bannerDomain] ?? null;
   } catch {
     /* ignore */

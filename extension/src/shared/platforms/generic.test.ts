@@ -363,3 +363,33 @@ describe('detectGenericVariant — merge driver', () => {
     expect(r.selectedVariantAvailable).toBeNull();
   });
 });
+
+describe('detectGenericVariant — stock note in a label', () => {
+  const inSelect = (label: string) =>
+    `<select aria-label="Size"><option selected value="v">${label}</option></select>`;
+  const inRadio = (label: string) =>
+    `<fieldset><legend>Size</legend><input type="radio" id="r" name="size" checked>
+     <label for="r">${label}</label></fieldset>`;
+  const inButton = (label: string) =>
+    `<div data-axis="size"><button aria-pressed="true" aria-label="${label}"></button></div>`;
+
+  it.each([
+    ['a select', inSelect],
+    ['a radio button', inRadio],
+    ['a button', inButton],
+  ])('leaves the note out of the value of %s', (_element, html) => {
+    const read = (label: string) => detectGenericVariant(makeDoc(html(label)));
+    expect(read('M - Sold out')).toMatchObject({
+      attributes: { size: 'M' },
+      selectedVariantAvailable: false,
+    });
+    const lowStock = read('M - Only 2 left');
+    expect(lowStock.attributes).toEqual({ size: 'M' });
+    expect(lowStock.selectedVariantAvailable).not.toBe(false);
+  });
+
+  it('still selects the option by its own value', () => {
+    const { actions } = detectGenericVariant(makeDoc(inSelect('M - Sold out')));
+    expect(actions[0]).toMatchObject({ type: 'select', value: 'v' });
+  });
+});

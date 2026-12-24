@@ -1,5 +1,4 @@
 import { parsePrice } from '../shared/price';
-import { normalizeAvailability, extractStructuredAvailability } from '../shared/extraction';
 import { classifyText } from '../shared/availability';
 import { generateSelector } from '../utils/selector';
 import type { StockStatus } from '../shared/types';
@@ -28,8 +27,12 @@ interface AvailabilitySignal {
   method: 'structured' | 'css_class' | 'text_heuristic';
 }
 
+/** Longer text belongs to a container, whose words need not be about this product's stock. */
+const MAX_STOCK_TEXT_LENGTH = 100;
+
 function isVariantPickerDescendant(el: Element): boolean {
-  if (el.closest('fieldset, [role="radiogroup"], [role="group"], select')) return true;
+  // A table cell is about one variant or one shop.
+  if (el.closest('fieldset, [role="radiogroup"], [role="group"], select, td')) return true;
   if (el.hasAttribute('data-variant-id')) return true;
   if (el.hasAttribute('data-size') || el.hasAttribute('data-color')) return true;
   return false;
@@ -64,12 +67,15 @@ function isDefinitelyHidden(el: Element): boolean {
   return false;
 }
 
-export function detectAvailabilityMulti(doc: Document): AvailabilitySignal | undefined {
+export function detectAvailabilityMulti(
+  doc: Document,
+  /** What the data embedded in the page says. */
+  structuredStatus: StockStatus
+): AvailabilitySignal | undefined {
   // Strategy 0: Structured availability (JSON-LD / microdata / Open Graph) — highest
   // confidence. Authoritative over the CSS-class & text heuristics below. This is the
   // load-bearing guard for structured-data sites (e.g. Shopify Dawn, whose price block
-  // always renders a CSS-hidden "Sold out" decoy badge that Strategy 2 would otherwise read).
-  const structuredStatus = extractStructuredAvailability(doc);
+  // always renders a CSS-hidden "Sold out" decoy badge that Strategy 1 would otherwise read).
   if (structuredStatus !== 'unknown') {
     return {
       status: structuredStatus,
@@ -80,28 +86,7 @@ export function detectAvailabilityMulti(doc: Document): AvailabilitySignal | und
     };
   }
 
-  // Strategy 1: Structured — [itemprop="availability"] (superseded by Strategy 0 for the
-  // microdata case; kept as a harmless secondary guard)
-  const structured = doc.querySelector('[itemprop="availability"]');
-  if (structured) {
-    const raw =
-      structured.getAttribute('content') ??
-      structured.getAttribute('href') ??
-      structured.textContent?.trim() ??
-      '';
-    const status = normalizeAvailability(raw);
-    if (status !== 'unknown') {
-      return {
-        status,
-        element: structured,
-        selector: generateSelector(structured),
-        rawText: raw,
-        method: 'structured',
-      };
-    }
-  }
-
-  // Strategy 2: CSS class patterns — first match outside any variant picker
+  // Strategy 1: CSS class patterns — first match outside any variant picker
   const CSS_PATTERNS = [
     '[class*="out-of-stock"]',
     '[class*="outofstock"]',
@@ -119,6 +104,7 @@ export function detectAvailabilityMulti(doc: Document): AvailabilitySignal | und
       if (isVariantPickerDescendant(candidate)) continue;
       if (isDefinitelyHidden(candidate)) continue; // skip CSS-hidden decoy badges
       const raw = candidate.textContent?.trim() ?? '';
+      if (raw.length > MAX_STOCK_TEXT_LENGTH) continue;
       const status = classifyText(raw);
       if (status !== 'unknown') {
         return {
@@ -132,7 +118,7 @@ export function detectAvailabilityMulti(doc: Document): AvailabilitySignal | und
     }
   }
 
-  // Strategy 3: Text heuristics — scan elements near price/title
+  // Strategy 2: Text heuristics — scan elements near price/title
   const ANCHOR_SELECTORS = [
     '[itemprop="price"]',
     '.price',
@@ -155,7 +141,7 @@ export function detectAvailabilityMulti(doc: Document): AvailabilitySignal | und
       if (isVariantPickerDescendant(candidate)) continue;
       if (isDefinitelyHidden(candidate)) continue;
       const raw = candidate.textContent?.trim() ?? '';
-      if (!raw || raw.length > 100) continue;
+      if (!raw || raw.length > MAX_STOCK_TEXT_LENGTH) continue;
       const status = classifyText(raw);
       if (status !== 'unknown') {
         return {

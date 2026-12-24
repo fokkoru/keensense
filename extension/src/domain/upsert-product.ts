@@ -1,7 +1,7 @@
-import type { TrackedProduct, StockStatus, VariantStockEntry } from '../shared/types';
+import type { TrackedProduct, StockStatus } from '../shared/types';
 import type { ProductObservation } from '../shared/observation';
 import { classifyText } from '../shared/availability';
-import { parseMoney, extractCurrency, normalizeUrl } from '../shared/price';
+import { observedAmount, extractCurrency, normalizeUrl } from '../shared/price';
 import { detectCountryFromUrl } from '../shared/country-detector';
 
 export type UpsertMode = 'priced' | 'availability';
@@ -68,55 +68,43 @@ export function upsertTrackedProduct(
       ? observation.variant.attributes
       : undefined;
   const newKey = identityKey(normalizedUrl, observation.variant.id ?? null, attrs);
-  const existing = products.find(
-    (p) => identityKey(p.url, p.variantId, p.variantAttributes) === newKey
-  );
-
-  const effectiveStock = deriveEffectiveStock(observation, ctx.mode);
-  const variantKey = buildVariantKey(attrs);
+  const existing =
+    products.find((p) => identityKey(p.url, p.variantId, p.variantAttributes) === newKey) ??
+    // Saved before the platform reader could tell the variant ID
+    products.find(
+      (p) =>
+        attrs &&
+        !p.variantId &&
+        identityKey(p.url, null, p.variantAttributes) === identityKey(normalizedUrl, null, attrs)
+    );
 
   if (existing) {
     if (ctx.mode === 'availability') {
       return { kind: 'already_tracked', product: existing };
     }
-    const updated = applyPricedUpdate(existing, observation, effectiveStock, variantKey, now);
+    const updated = applyPricedUpdate(existing, observation, now);
     if (!updated) return { kind: 'invalid_price' };
     return { kind: 'updated', product: updated, mode: ctx.mode };
   }
 
+  const effectiveStock = deriveEffectiveStock(observation, ctx.mode);
   if (ctx.mode === 'priced') {
-    const created = createPriced(
-      observation,
-      normalizedUrl,
-      effectiveStock,
-      variantKey,
-      now,
-      idFactory
-    );
+    const created = createPriced(observation, normalizedUrl, effectiveStock, now, idFactory);
     if (!created) return { kind: 'invalid_price' };
     return { kind: 'created', product: created, mode: ctx.mode };
   }
 
-  const created = createAvailability(
-    observation,
-    normalizedUrl,
-    effectiveStock,
-    variantKey,
-    now,
-    idFactory
-  );
+  const created = createAvailability(observation, normalizedUrl, effectiveStock, now, idFactory);
   return { kind: 'created', product: created, mode: ctx.mode };
 }
 
 function applyPricedUpdate(
   existing: TrackedProduct,
   obs: ProductObservation,
-  effectiveStock: StockStatus,
-  variantKey: string | null,
   now: number
 ): TrackedProduct | null {
   const priceText = obs.price.text ?? '';
-  const price = parseMoney(priceText, { isoCurrency: obs.price.currency }).amount;
+  const price = observedAmount(obs);
   if (price === null) return null;
   const currency = obs.price.currency || extractCurrency(priceText);
 
@@ -130,6 +118,7 @@ function applyPricedUpdate(
   existing.consecutiveErrors = 0;
   existing.status = 'active';
   delete existing.errorMessage;
+  delete existing.priceMissingReason;
   existing.lastCheckedAt = now;
   if (obs.variant.id) existing.variantId = obs.variant.id;
   if (Object.keys(obs.variant.attributes).length > 0) {
@@ -147,7 +136,6 @@ function applyPricedUpdate(
   // Persist a newly observed availability selector, but never delete it on a
   // transient miss — it is the only CSS re-check path for CSS-only stock sites.
   if (obs.availability.selector) existing.availabilitySelector = obs.availability.selector;
-  applyVariantOOS(existing, variantKey, effectiveStock, now);
   return existing;
 }
 
@@ -155,17 +143,15 @@ function createPriced(
   obs: ProductObservation,
   normalizedUrl: string,
   effectiveStock: StockStatus,
-  variantKey: string | null,
   now: number,
   idFactory: () => string
 ): TrackedProduct | null {
   const priceText = obs.price.text ?? '';
-  const price = parseMoney(priceText, { isoCurrency: obs.price.currency }).amount;
+  const price = observedAmount(obs);
   if (price === null) return null;
   const currency = obs.price.currency || extractCurrency(priceText) || null;
 
-  const initialStock = effectiveStock;
-  const product: TrackedProduct = {
+  return {
     id: idFactory(),
     url: normalizedUrl,
     title: obs.title || 'Untitled Product',
@@ -180,8 +166,8 @@ function createPriced(
     consecutiveErrors: 0,
     consecutiveDowngrades: 0,
     status: 'active',
-    currentStock: initialStock,
-    stockHistory: initialStock !== 'unknown' ? [{ status: initialStock, timestamp: now }] : [],
+    currentStock: effectiveStock,
+    stockHistory: effectiveStock !== 'unknown' ? [{ status: effectiveStock, timestamp: now }] : [],
     lastStockChangedAt: null,
     ...(obs.variant.id ? { variantId: obs.variant.id } : {}),
     ...(Object.keys(obs.variant.attributes).length > 0
@@ -191,25 +177,20 @@ function createPriced(
       ? { variantSelector: { actions: obs.variant.actions } }
       : {}),
     ...(obs.variant.familyId ? { variantFamilyId: obs.variant.familyId } : {}),
-    ...(obs.variant.id ? { parentProductUrl: normalizedUrl.split('?')[0] } : {}),
     country: detectCountryFromUrl(normalizedUrl).country ?? undefined,
     ...(obs.availability.selector ? { availabilitySelector: obs.availability.selector } : {}),
     ...(obs.targetPrice != null ? { targetPrice: obs.targetPrice } : {}),
   };
-
-  applyVariantOOS(product, variantKey, effectiveStock, now);
-  return product;
 }
 
 function createAvailability(
   obs: ProductObservation,
   normalizedUrl: string,
   effectiveStock: StockStatus,
-  variantKey: string | null,
   now: number,
   idFactory: () => string
 ): TrackedProduct {
-  const product: TrackedProduct = {
+  return {
     id: idFactory(),
     url: normalizedUrl,
     title: obs.title || 'Untitled Product',
@@ -233,29 +214,8 @@ function createAvailability(
     ...(obs.variant.actions.length > 0
       ? { variantSelector: { actions: obs.variant.actions } }
       : {}),
-    ...(obs.variant.id ? { parentProductUrl: normalizedUrl.split('?')[0] } : {}),
     country: detectCountryFromUrl(normalizedUrl).country ?? undefined,
     trackingMode: 'availability',
     ...(obs.availability.selector ? { availabilitySelector: obs.availability.selector } : {}),
   };
-
-  applyVariantOOS(product, variantKey, effectiveStock, now);
-  return product;
-}
-
-function applyVariantOOS(
-  product: TrackedProduct,
-  variantKey: string | null,
-  effectiveStock: StockStatus,
-  now: number
-): void {
-  if (!variantKey) return;
-  if (effectiveStock !== 'out_of_stock' && effectiveStock !== 'discontinued') return;
-  product.variantStock = { ...(product.variantStock ?? {}), [variantKey]: effectiveStock };
-  const entry: VariantStockEntry = {
-    variantKey,
-    status: effectiveStock,
-    timestamp: now,
-  };
-  product.variantStockHistory = [...(product.variantStockHistory ?? []), entry];
 }

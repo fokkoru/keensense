@@ -29,12 +29,6 @@ export interface VariantSelector {
   actions: VariantAction[];
 }
 
-export interface VariantStockEntry {
-  variantKey: string;
-  status: StockStatus;
-  timestamp: number;
-}
-
 export interface TrackedProduct {
   id: string;
   url: string;
@@ -52,8 +46,6 @@ export interface TrackedProduct {
   status: 'active' | 'degraded' | 'error';
   pausedReason?: 'user' | 'page_not_found' | 'stock_discontinued';
   errorMessage?: string;
-  selectorSource?: 'user_picked' | 'llm_generated';
-  recipeGeneratedAt?: number;
   lastRegenAttemptAt?: number;
   currentStock?: StockStatus;
   stockHistory?: StockEntry[];
@@ -63,12 +55,13 @@ export interface TrackedProduct {
   variantId?: string;
   variantAttributes?: Record<string, string>;
   variantSelector?: VariantSelector;
+  /** Why the last check found no price for the tracked variant: `currentPrice` is older. */
+  priceMissingReason?: 'not_listed' | 'unresolved';
+  /** The last check needed a background tab, but the run had opened as many as it may. */
+  isTabCheckDeferred?: boolean;
   /** Groups variants of the same product (platform product.id, JSON-LD productGroupID, or URL+name fallback). */
   variantFamilyId?: string;
-  parentProductUrl?: string;
   country?: string; // ISO 3166-1 alpha-2 (e.g., "US", "DE", "JP")
-  variantStock?: Record<string, StockStatus>;
-  variantStockHistory?: VariantStockEntry[];
   recipeSuccessfulCheckRuns?: number;
   targetPrice?: number;
 }
@@ -379,7 +372,13 @@ export interface LlmSettings {
   apiKey: string;
   model: string;
   chromeAiEnabled: boolean;
-  monthlyBudgetCents?: number;
+  monthlyTokenLimit?: number;
+}
+
+/** Tokens of cloud LLM answers, input and output, in one month ("2026-12"). */
+export interface LlmTokenUsage {
+  month: string;
+  tokens: number;
 }
 
 // --- Product Lists ---
@@ -406,7 +405,7 @@ export interface CatalogSnapshot {
   settings: ExtensionSettings;
   recipes: Record<string, ExtractionRecipe>;
   pendingTabChecks: PendingTabCheck[];
-  llmSpendCents: { month: string; cents: number } | null;
+  llmTokenUsage: LlmTokenUsage | null;
 }
 
 export interface StorageData {
@@ -422,5 +421,5 @@ export interface StorageData {
   storeAnalysisPending?: Record<string, StoreAnalysisPending>;
   activeChecks?: Record<string, ActiveCheckEntry>;
   pendingTabChecks?: PendingTabCheck[];
-  llmSpendCents?: { month: string; cents: number };
+  llmTokenUsage?: LlmTokenUsage;
 }

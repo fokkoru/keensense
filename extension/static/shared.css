@@ -111,49 +111,6 @@
   margin-left: 4px;
 }
 
-/* Price chart */
-.price-chart-container {
-  margin-bottom: 12px;
-}
-
-.chart-range-selector {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 8px;
-}
-
-.chart-range-btn {
-  font-family: var(--font-sans);
-  font-size: 10px;
-  font-weight: 500;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    color 0.15s,
-    border-color 0.15s,
-    background 0.15s;
-}
-
-.chart-range-btn:hover {
-  color: var(--text);
-  border-color: var(--border-strong);
-}
-
-.chart-range-btn.active {
-  color: var(--accent);
-  border-color: var(--accent);
-  background: var(--accent-bg);
-}
-
-.chart-target {
-  width: 100%;
-  overflow: hidden;
-}
-
 .enrichment-row {
   display: flex;
   flex-wrap: wrap;
@@ -233,41 +190,9 @@
   text-transform: capitalize;
 }
 
-.variant-stock-tag {
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 3px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.stock-badge {
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 3px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.stock-in {
-  color: var(--green-strong);
-  background: var(--green-bg);
-}
-
 .stock-out {
   color: var(--hot-strong);
   background: var(--hot-bg);
-}
-
-.stock-backorder {
-  color: var(--hot);
-  background: var(--hot-bg);
-}
-
-.stock-discontinued {
-  color: var(--text-dim);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 .country-badge {

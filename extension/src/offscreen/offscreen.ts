@@ -13,6 +13,7 @@ import { fetchHtml } from '../shared/fetch-html';
 import { getLlmSettings } from '../shared/storage';
 import { enrichProduct } from '../shared/llm-extraction';
 import { isChromeAiAvailable } from '../shared/chrome-ai';
+import { isLlmActive } from '../domain/predicates';
 
 chrome.runtime.onMessage.addListener((rawMsg, _sender, sendResponse) => {
   const msg = rawMsg as Message;
@@ -83,7 +84,7 @@ async function handleEnrichProduct(msg: EnrichProductMsg): Promise<EnrichProduct
       html = fetched;
     }
     const settings = await getLlmSettings();
-    if (!settings.llmEnabled || !settings.apiKey) {
+    if (!isLlmActive(settings)) {
       return { enrichment: null, error: 'LLM not configured' };
     }
     const result = await enrichProduct(html, settings);

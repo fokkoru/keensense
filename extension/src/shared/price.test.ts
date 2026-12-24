@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  amountToText,
   parsePrice,
   parseMoney,
   extractCurrency,
@@ -18,6 +19,20 @@ function docWithOgLocale(locale: string): Document {
     'text/html'
   );
 }
+
+describe('amountToText', () => {
+  it.each([
+    [18.327, 'EUR', 18.33],
+    [18.327, 'KWD', 18.327],
+    [12.5, 'TND', 12.5],
+    [10, null, 10],
+  ])('writes %d %s so that parseMoney reads it back', (amount, isoCurrency, expected) => {
+    const text = amountToText(amount, isoCurrency);
+    for (const priceFormat of ['us', 'eu', 'auto'] as const) {
+      expect(parseMoney(text, { isoCurrency, priceFormat }).amount).toBe(expected);
+    }
+  });
+});
 
 describe('parsePrice', () => {
   it('parses US format', () => {

@@ -1,11 +1,11 @@
-import type { TriggeredBy } from '../shared/types';
+import type { TrackedProduct, TriggeredBy } from '../shared/types';
 import { isCheckable, isPermissionBlocked } from '../domain/predicates';
 import { isPaused, transitionProductState } from '../domain/product-status';
 import { getProducts, getSettings, getStoreProfile, updateProduct } from '../shared/storage';
 import { extractDomain } from '../shared/price';
 import { hasHostPermission } from './permissions';
 import { processProductCheck } from './check-orchestrator';
-import { createCheckRunContext } from './check-context';
+import { createCheckRunContext, tabBudgetOf } from './check-context';
 import { withCheckRunLock } from './check-lock';
 import {
   runBatchAccumulation,
@@ -24,6 +24,28 @@ const TAB_SCRAPE_PRESETS = {
   balanced: { regular: 5, variant: 2 },
   aggressive: { regular: 8, variant: 4 },
 } as const;
+
+/**
+ * Oldest-first rotation: least-recently-checked products go first, so a run truncated by the
+ * deadline naturally picks up the remainder next tick. Before them come as many of those that the
+ * last run left without a tab as this run can open tabs for. Otherwise the same ones would miss out
+ * every time.
+ */
+export function orderForRun(
+  products: TrackedProduct[],
+  limits: { regular: number; variant: number }
+): TrackedProduct[] {
+  const oldestFirst = [...products].sort((a, b) => a.lastCheckedAt - b.lastCheckedAt);
+  const deferred = oldestFirst.filter((product) => product.isTabCheckDeferred);
+  const usesVariantBudget = (p: TrackedProduct) => tabBudgetOf(p) === 'variantTabScrapesBudget';
+  return [
+    ...new Set([
+      ...deferred.filter(usesVariantBudget).slice(0, limits.variant),
+      ...deferred.filter((p) => !usesVariantBudget(p)).slice(0, limits.regular),
+      ...oldestFirst,
+    ]),
+  ];
+}
 
 export async function cleanupOrphanedTabChecks() {
   const report = await recoverOrphans();
@@ -76,14 +98,10 @@ export async function checkAllPrices(adapter: PlatformAdapter, triggeredBy: Trig
     'KeenSense: Another check run in progress, skipping',
     async () => {
       const [products, settings] = await Promise.all([getProducts(), getSettings()]);
-      const active = products.filter(isCheckable);
+      const preset = TAB_SCRAPE_PRESETS[settings.tabScrapeBudget ?? 'balanced'];
+      const active = orderForRun(products.filter(isCheckable), preset);
       if (active.length === 0) return;
 
-      // Oldest-first rotation: least-recently-checked products go first, so a run
-      // truncated by the deadline naturally picks up the remainder next tick.
-      active.sort((a, b) => a.lastCheckedAt - b.lastCheckedAt);
-
-      const preset = TAB_SCRAPE_PRESETS[settings.tabScrapeBudget ?? 'balanced'];
       const ctx = createCheckRunContext(
         adapter,
         preset.regular,

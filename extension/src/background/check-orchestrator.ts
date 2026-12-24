@@ -5,7 +5,6 @@ import type {
   TrackedProduct,
   AcquisitionLayer,
   TriggeredBy,
-  ExtractionRecipe,
   SiteTechnicalProfile,
   StockStatus,
   ExtractionAttempt,
@@ -35,25 +34,29 @@ import {
   notifyPriceDrop,
   notifyPriceAppeared,
   notifyDiscountDetected,
-  notifyVariantStockChange,
   notifyProductGone,
   notifyPageChanged,
 } from './notifier';
 import {
+  isAvailable,
   stockChangePriority,
   shouldNotifyPriceDrop,
   shouldFireStockNotification,
   shouldNotifyDiscount,
   shouldNotifyProductGone,
   discountPercent,
+  isLlmActive,
 } from '../domain/predicates';
 import { transitionProductState } from '../domain/product-status';
 import { isDowngrade } from '../domain/extraction-fidelity';
 import { isWithinQuietHours } from '../shared/quiet-hours';
-import type { CheckRunContext } from './check-context';
-import { isAvailabilityOnlyProduct, hasSufficientObservation } from './observation-helpers';
+import { tabBudgetOf, type CheckRunContext } from './check-context';
+import {
+  isAvailabilityOnlyProduct,
+  hasSufficientObservation,
+  lacksTrackedVariant,
+} from './observation-helpers';
 import { maybeUpdateStoreProfile, mergeTechnicalProfile } from './store-profile-manager';
-import { reconcileVariantAttributes } from './variant-reconciliation';
 import {
   tryExtractFromOpenTab,
   tryScrapePriceWithTab,
@@ -77,10 +80,8 @@ interface CheckState {
   triggeredBy: TriggeredBy;
   domain: string;
   now: number;
-  recipe: ExtractionRecipe | null;
   allowLlmRegeneration: boolean;
   technicalProfile: SiteTechnicalProfile | undefined;
-  domainRecipe: ExtractionRecipe | undefined;
   priceDelay: number | undefined;
   priceFormat: 'us' | 'eu' | 'auto' | undefined;
   extractionParams: TabExtractionParams;
@@ -98,8 +99,7 @@ async function prepareCheckState(
   const hasNoFallback = !product.selector && !recipe;
   const minErrors = hasNoFallback ? LLM_REGEN_MIN_ERRORS_NO_FALLBACK : LLM_REGEN_MIN_ERRORS;
   const allowLlmRegeneration =
-    llmSettings.llmEnabled &&
-    !!llmSettings.apiKey &&
+    isLlmActive(llmSettings) &&
     product.consecutiveErrors >= minErrors &&
     (!product.lastRegenAttemptAt || now - product.lastRegenAttemptAt > LLM_REGEN_COOLDOWN_MS);
 
@@ -127,10 +127,8 @@ async function prepareCheckState(
     triggeredBy,
     domain,
     now,
-    recipe,
     allowLlmRegeneration,
     technicalProfile,
-    domainRecipe,
     priceDelay,
     priceFormat,
     extractionParams,
@@ -139,22 +137,31 @@ async function prepareCheckState(
   };
 }
 
+/** The page's data lacks the price, but a tab where the variant is selected again may show it. */
+function needsReplay(product: TrackedProduct, response: ScrapePriceResponse): boolean {
+  return (
+    response.trackedVariant === 'unresolved' &&
+    response.price === null &&
+    !!product.selector &&
+    !!product.variantSelector?.actions.length
+  );
+}
+
+/** The page's script loads the stock of the tracked variant, so the fetched HTML lacks it. */
+function needsStockFromTab(response: ScrapePriceResponse): boolean {
+  const platform = findPlatform(response.technicalProfile?.platform);
+  return (
+    !!platform?.siteCharacteristics?.loadsVariantStockByScript &&
+    response.trackedVariant === 'listed' &&
+    normalizeAvailability(response.availability) === 'unknown'
+  );
+}
+
 async function routeAcquisition(
   ctx: CheckRunContext,
   state: CheckState
 ): Promise<ScrapePriceResponse> {
-  const {
-    product,
-    technicalProfile,
-    priceDelay,
-    extractionParams,
-    recipe,
-    allowLlmRegeneration,
-    domainRecipe,
-  } = state;
-
-  let response: ScrapePriceResponse | null = null;
-  let triedOpenTab = false;
+  const { product, technicalProfile, priceDelay, extractionParams } = state;
 
   const platform = findPlatform(technicalProfile?.platform);
   const policy = computeAcquisitionPolicy({
@@ -163,97 +170,73 @@ async function routeAcquisition(
     now: Date.now(),
   });
 
-  if (policy.preference === 'tab-first') {
-    triedOpenTab = true;
-    state.layersAttempted.push('existing_tab');
-    response = await tryExtractFromOpenTab(ctx, product, extractionParams);
-    if (response && hasSufficientObservation(product, response)) {
-      state.acquisitionLayer = 'existing_tab';
-    } else if (policy.allowBackgroundTab) {
-      const hasVariantActions = !!product.variantSelector?.actions.length;
-      const budget = hasVariantActions ? ctx.variantTabScrapesBudget : ctx.tabScrapesBudget;
-      if (budget > 0) {
-        if (hasVariantActions) {
-          ctx.variantTabScrapesBudget--;
-        } else {
-          ctx.tabScrapesBudget--;
-        }
-        // Don't kick off a ~15s tab load with no run budget left.
-        ctx.throwIfExpired();
-        state.layersAttempted.push('background_tab');
-        response = await tryScrapePriceWithTab(ctx, product, priceDelay, extractionParams);
-        if (response && hasSufficientObservation(product, response)) {
-          state.acquisitionLayer = 'background_tab';
-        }
-      }
+  const needsTab = (response: ScrapePriceResponse) =>
+    needsStockFromTab(response) || needsReplay(product, response);
+
+  product.isTabCheckDeferred = false;
+  /** Null when the run may open no more tabs. */
+  const openBackgroundTab = async (delay: number | undefined) => {
+    const budget = tabBudgetOf(product);
+    if (ctx[budget] <= 0) {
+      product.isTabCheckDeferred = true;
+      log.info('deferred tab scrape — budget exhausted', { title: product.title });
+      return null;
     }
+    ctx[budget]--;
+    // Don't kick off a ~15s tab load with no run budget left.
+    ctx.throwIfExpired();
+    state.layersAttempted.push('background_tab');
+    return tryScrapePriceWithTab(ctx, product, delay, extractionParams);
+  };
+
+  state.layersAttempted.push('existing_tab');
+  const fromOpenTab = await tryExtractFromOpenTab(ctx, product, extractionParams);
+  if (fromOpenTab && !needsTab(fromOpenTab)) {
+    state.acquisitionLayer = 'existing_tab';
+    return fromOpenTab;
   }
 
-  if (!response || !hasSufficientObservation(product, response)) {
-    if (!triedOpenTab) {
-      state.layersAttempted.push('existing_tab');
-      response = await tryExtractFromOpenTab(ctx, product, extractionParams);
-    }
-    if (!response || !hasSufficientObservation(product, response)) {
-      state.layersAttempted.push('network');
-      response = await ctx.adapter.scrapePrice({
-        url: product.url,
-        extractionMethod: product.extractionMethod ?? 'schema_jsonld',
-        selector: product.selector,
-        recipe: recipe ?? undefined,
-        domainRecipe,
-        allowLlmRegeneration,
-        preferredMethod: technicalProfile?.preferredExtractionMethod ?? undefined,
-        variantId: product.variantId,
-        variantAttributes: product.variantAttributes,
-        availabilitySelector: product.availabilitySelector,
-        signal: ctx.signal,
-      });
-
-      if (
-        (!hasSufficientObservation(product, response) || response.error) &&
-        (state.triggeredBy === 'alarm' ||
-          technicalProfile?.backgroundFetchBlocked ||
-          response.technicalProfile?.backgroundFetchBlocked ||
-          technicalProfile?.requiresJsForPrice ||
-          response.technicalProfile?.requiresJsForPrice)
-      ) {
-        const hasVariantActions = !!product.variantSelector?.actions.length;
-        const budget = hasVariantActions ? ctx.variantTabScrapesBudget : ctx.tabScrapesBudget;
-        if (budget > 0) {
-          if (hasVariantActions) {
-            ctx.variantTabScrapesBudget--;
-          } else {
-            ctx.tabScrapesBudget--;
-          }
-          // Don't kick off a ~15s tab load with no run budget left.
-          ctx.throwIfExpired();
-          state.layersAttempted.push('background_tab');
-          const effectiveDelay = response.technicalProfile?.priceAppearanceDelayMs ?? priceDelay;
-          response = await tryScrapePriceWithTab(ctx, product, effectiveDelay, extractionParams);
-          if (hasSufficientObservation(product, response)) {
-            state.acquisitionLayer = 'background_tab';
-          }
-        } else if (hasVariantActions) {
-          log.info('deferred variant tab scrape — budget exhausted', {
-            title: product.title,
-          });
-        }
-      }
+  if ((fromOpenTab || policy.preference === 'tab-first') && policy.allowBackgroundTab) {
+    const fromTab = await openBackgroundTab(priceDelay);
+    if (fromTab && hasSufficientObservation(product, fromTab)) {
+      state.acquisitionLayer = 'background_tab';
+      return fromTab;
     }
   }
-
-  if (!response) {
-    response = {
-      price: null,
-      currency: null,
-      extractionMethod: null,
-      attempts: [],
-      error: 'all_layers_exhausted',
-    };
+  if (fromOpenTab) {
+    state.acquisitionLayer = 'existing_tab';
+    return fromOpenTab;
   }
 
-  return response;
+  state.layersAttempted.push('network');
+  const response = await ctx.adapter.scrapePrice({
+    ...extractionParams,
+    extractionMethod: product.extractionMethod ?? 'schema_jsonld',
+    signal: ctx.signal,
+  });
+
+  const isSufficient = hasSufficientObservation(product, response);
+  const mayNeedScripts =
+    state.triggeredBy === 'alarm' ||
+    technicalProfile?.backgroundFetchBlocked ||
+    response.technicalProfile?.backgroundFetchBlocked ||
+    technicalProfile?.requiresJsForPrice ||
+    response.technicalProfile?.requiresJsForPrice;
+  const mayGainFromTab = (!isSufficient || response.error) && mayNeedScripts;
+  if (!needsTab(response) && !mayGainFromTab) {
+    product.isTabCheckDeferred = false;
+    return response;
+  }
+
+  const fromTab = await openBackgroundTab(
+    response.technicalProfile?.priceAppearanceDelayMs ?? priceDelay
+  );
+  if (!fromTab) return response;
+  if (hasSufficientObservation(product, fromTab)) {
+    state.acquisitionLayer = 'background_tab';
+    return fromTab;
+  }
+  return isSufficient ? response : fromTab;
 }
 
 const METHOD_CONFIDENCE: Record<ExtractionMethod, number> = {
@@ -286,7 +269,6 @@ const KNOWN_ERROR_CODES: ReadonlySet<CheckLogError> = new Set([
   'no_price_found',
   'captcha_blocked',
   'fetch_failed',
-  'all_layers_exhausted',
   'http_404',
   'http_410',
 ]);
@@ -317,13 +299,6 @@ export type NotificationIntent =
       newStock: StockStatus;
       priority: 'high' | 'medium' | 'low';
     }
-  | {
-      type: 'variant_stock_changed';
-      product: TrackedProduct;
-      variantKey: string;
-      newStock: StockStatus;
-      priority: 'high' | 'medium' | 'low';
-    }
   | { type: 'discount_detected'; product: TrackedProduct; salePrice: number; listPrice: number }
   | { type: 'product_gone'; product: TrackedProduct }
   | { type: 'page_changed'; product: TrackedProduct };
@@ -332,7 +307,6 @@ interface PrevSnapshot {
   price: number | null;
   stock: StockStatus;
   extractionMethod: TrackedProduct['extractionMethod'];
-  variantStock: Record<string, StockStatus>;
 }
 
 // --- Extracted helpers (exported for testability) ---
@@ -345,7 +319,6 @@ export function applyRecipeOutcome(
   now: number
 ): void {
   if (response.newRecipe) {
-    draft.recipeGeneratedAt = now;
     draft.lastRegenAttemptAt = now;
     draft.extractionMethod = 'recipe';
   } else if (allowLlmRegeneration) {
@@ -396,18 +369,27 @@ export function applyPriceObservation(
     return null;
   }
 
+  draft.priceMissingReason =
+    response.price === null && response.trackedVariant !== 'listed'
+      ? response.trackedVariant
+      : undefined;
+
   if (response.price === null || parseMoney(response.price, ctx).amount === null) {
-    const rawStock = normalizeAvailability(response.availability ?? response.meta?.availability);
+    const rawStock = normalizeAvailability(response.availability);
     const priceAbsentByDesign =
       rawStock === 'out_of_stock' ||
       rawStock === 'discontinued' ||
       rawStock === 'back_order' ||
+      lacksTrackedVariant(response) ||
       draft.currentPrice === null;
 
     if (priceAbsentByDesign) {
       draft.consecutiveErrors = 0;
       draft.errorMessage = undefined;
       draft.lastCheckedAt = Date.now();
+      const next = transitionProductState(draft, { type: 'errors_cleared' });
+      draft.status = next.status;
+      draft.pausedReason = next.pausedReason;
     } else {
       draft.consecutiveErrors++;
       draft.errorMessage = response.error || 'Price element not found';
@@ -437,11 +419,7 @@ export function applyPriceObservation(
   }
 
   draft.currentPrice = newPrice;
-  draft.variantAttributes = reconcileVariantAttributes(
-    draft.variantAttributes,
-    response.variantAttributes,
-    response.variantMatch
-  );
+  draft.variantAttributes ??= response.variantAttributes;
   if (response.currency) {
     draft.currency = response.currency;
   }
@@ -469,7 +447,9 @@ export function applyPriceObservation(
       intents.push({ type: 'price_appeared', product: draft, price: newPrice });
     }
   } else if (prev.price !== null) {
-    if (shouldNotifyPriceDrop(prev.price, newPrice, draft.currentStock, settings)) {
+    const newStock = normalizeAvailability(response.availability);
+    const stock = newStock === 'unknown' ? draft.currentStock : newStock;
+    if (shouldNotifyPriceDrop(prev.price, newPrice, stock, settings)) {
       intents.push({ type: 'price_drop', product: draft, oldPrice: prev.price, newPrice });
     }
   }
@@ -504,8 +484,7 @@ export function applyStockObservation(
   settings: import('../shared/types').ExtensionSettings,
   intents: NotificationIntent[]
 ): void {
-  const rawAvailability = response.availability ?? response.meta?.availability;
-  const newStock = normalizeAvailability(rawAvailability);
+  const newStock = normalizeAvailability(response.availability);
 
   if (newStock !== 'unknown') {
     draft.currentStock = newStock;
@@ -532,6 +511,7 @@ export function applyStockObservation(
   } else if (
     isAvailabilityOnlyProduct(draft) &&
     draft.availabilitySelector &&
+    !lacksTrackedVariant(response) &&
     prev.stock !== 'unknown'
   ) {
     draft.currentStock = 'unknown';
@@ -548,8 +528,9 @@ export async function applyDiscountObservation(
   intents: NotificationIntent[],
   ctx: MoneyContext = {}
 ): Promise<void> {
-  const rawListPrice = response.listPrice ?? response.meta?.listPrice;
-  if (!rawListPrice || newPrice === null) return;
+  const rawListPrice = response.listPrice;
+  // Saved now, a discount on a sold-out item would not count as new once it can be bought.
+  if (!rawListPrice || newPrice === null || !isAvailable(draft.currentStock)) return;
 
   const listPriceNum = parseMoney(rawListPrice, ctx).amount;
   if (listPriceNum === null || listPriceNum <= newPrice) return;
@@ -590,15 +571,6 @@ async function fireNotifications(intents: NotificationIntent[]): Promise<void> {
         if (intent.newStock === 'in_stock' && settings.backInStockNotifications === false) break;
         notifyStockChange(intent.product, intent.newStock, intent.priority);
         break;
-      case 'variant_stock_changed':
-        if (intent.newStock === 'in_stock' && settings.backInStockNotifications === false) break;
-        notifyVariantStockChange(
-          intent.product,
-          intent.variantKey,
-          intent.newStock,
-          intent.priority
-        );
-        break;
       case 'discount_detected':
         await notifyDiscountDetected(intent.product, intent.salePrice, intent.listPrice);
         break;
@@ -626,7 +598,6 @@ export async function applyCheckResult(
     price: product.currentPrice,
     stock: (product.currentStock ?? 'unknown') as StockStatus,
     extractionMethod: product.extractionMethod,
-    variantStock: product.variantStock ? { ...product.variantStock } : {},
   };
 
   const settings = await getSettings();
@@ -650,7 +621,6 @@ export async function applyCheckResult(
   const newPrice = applyPriceObservation(prev, product, response, settings, intents, moneyCtx);
   applyStockObservation(prev, product, response, settings, intents);
   await applyDiscountObservation(product, response, newPrice, settings, intents, moneyCtx);
-  product.variantStock = {};
 
   if (!product.country && response.country) {
     product.country = response.country;
@@ -658,6 +628,7 @@ export async function applyCheckResult(
 
   // Persist FIRST — if this throws, intents are discarded
   await updateProduct(product.id, {
+    originalPrice: product.originalPrice,
     currentPrice: product.currentPrice,
     currency: product.currency,
     priceHistory: product.priceHistory,
@@ -668,16 +639,15 @@ export async function applyCheckResult(
     status: product.status,
     pausedReason: product.pausedReason,
     extractionMethod: product.extractionMethod,
-    recipeGeneratedAt: product.recipeGeneratedAt,
     lastRegenAttemptAt: product.lastRegenAttemptAt,
     currentStock: product.currentStock,
     stockHistory: product.stockHistory,
     lastStockChangedAt: product.lastStockChangedAt,
     country: product.country,
-    variantStock: product.variantStock,
-    variantStockHistory: product.variantStockHistory,
     recipeSuccessfulCheckRuns: product.recipeSuccessfulCheckRuns,
     variantAttributes: product.variantAttributes,
+    priceMissingReason: product.priceMissingReason,
+    isTabCheckDeferred: product.isTabCheckDeferred,
   });
 
   if (response.meta) {

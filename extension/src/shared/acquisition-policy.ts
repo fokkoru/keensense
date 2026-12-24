@@ -91,7 +91,14 @@ export function detectBotSignals(input: BotSignalInputs): BotSignals {
   const vendors: string[] = [];
   if (html.includes('datadome.co')) vendors.push('datadome');
   if (html.includes('_pxAppId')) vendors.push('perimeterx');
-  if (html.includes('challenge-platform') || html.includes('turnstile'))
+  // Only the pages Cloudflare serves instead of the site. `_cf_chl_opt` is on the challenge page,
+  // `block_headline` on the block page. `cf-error-details` is also on the page of a store that is
+  // down. Ordinary pages carry the `challenge-platform` script and the Turnstile form widget.
+  if (
+    response.headers?.['cf-mitigated'] === 'challenge' ||
+    html.includes('_cf_chl_opt') ||
+    html.includes('block_headline')
+  )
     vendors.push('cloudflare-challenge');
   if (html.includes('_abck') || html.includes('ak_bmsc')) vendors.push('akamai');
 

@@ -32,8 +32,10 @@ export function transitionStatus(current: ProductStatus, event: StatusEvent): Pr
     case 'user_paused':
     case 'stock_discontinued':
     case 'user_resumed':
-    case 'errors_cleared':
       return current;
+
+    case 'errors_cleared':
+      return current === 'error' ? 'active' : current;
 
     case 'permission_blocked':
       return 'error';

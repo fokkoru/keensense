@@ -27,7 +27,7 @@ vi.mock('../shared/storage', async () => {
       llmEnabled: false,
       provider: 'openai',
       apiKey: '',
-      model: 'gpt-4',
+      model: 'some-model',
       chromeAiEnabled: false,
     })),
     saveEnrichment: vi.fn(async () => undefined),

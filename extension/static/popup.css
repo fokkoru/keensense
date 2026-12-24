@@ -1035,8 +1035,11 @@ a.dropdown-item {
   padding: 6px 8px;
   border-radius: var(--radius-sm);
   display: inline-block;
-  cursor: pointer;
   border: 1px solid var(--hot-border);
+}
+
+button.error-msg {
+  cursor: pointer;
 }
 
 .error-msg--degraded {

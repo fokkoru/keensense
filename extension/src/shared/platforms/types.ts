@@ -1,10 +1,21 @@
 import type { ExtractionMethod, StockStatus, VariantAction } from '../types';
+import { isAvailable } from '../../domain/predicates';
 
 export interface VariantPriceResult {
   price: number | null;
   currency: string | null;
+  /** `unknown` for a variant whose stock the platform cannot tell. Without it the page's own stock counts. */
   availability?: StockStatus;
   listPrice: string | null;
+}
+
+/** The platform knows that the variant is gone or sold out: other prices on the page are not its own. */
+export function withheldPrice(availability: StockStatus): VariantPriceResult {
+  return { price: null, currency: null, availability, listPrice: null };
+}
+
+export function isPriceWithheld({ price, availability }: VariantPriceResult): boolean {
+  return price === null && (availability === 'unknown' || !isAvailable(availability));
 }
 
 export interface DetectedVariant {
@@ -22,6 +33,8 @@ export interface DetectedVariant {
 export interface SiteCharacteristics {
   /** When true, the platform reliably emits structured price data; site-profiler skips JS-required inference. */
   hasStructuredPriceData: boolean;
+  /** The HTML has no stock per variant: a script loads it, so only a tab shows it. */
+  loadsVariantStockByScript?: boolean;
 }
 
 export type AcquisitionPreference = 'auto' | 'tab-first' | 'network-first';
@@ -63,7 +76,8 @@ export interface PlatformModule {
     doc: Document,
     html: string,
     variantId: string | undefined,
-    variantAttributes: Record<string, string> | undefined
+    variantAttributes: Record<string, string> | undefined,
+    url: URL
   ): VariantPriceResult | null;
   /** Walks the DOM/url for a stable parent-product identifier (e.g. hosted-storefront product.id). */
   readProductId?(doc: Document, url: URL): string | undefined;

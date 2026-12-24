@@ -48,13 +48,13 @@ Static assets (`static/`) are copied into `dist/{chrome,firefox,edge,safari}/` b
 
 **Background Core** (`src/background/background-core.ts`) — Central coordinator. Handles all message routing, product CRUD, scheduled price checks via `chrome.alarms` (hourly), price drop notifications. Platform-agnostic — receives a `PlatformAdapter` via `registerBackground()`.
 
-**Chrome Service Worker** (`src/background/service-worker.ts`) — Thin Chrome adapter. Manages the offscreen document lifecycle and delegates scraping via `chrome.runtime.sendMessage`.
+**Chrome Service Worker** (`src/background/service-worker.ts`) — Thin Chrome adapter. Manages the offscreen document lifecycle and delegates scraping via `chrome.runtime.sendMessage`. Check runs, store analysis and tracking overlap and share one offscreen document: it closes when the last of them releases it.
 
 **Event Page Background** (`src/background/background-document.ts`) — Shared background entry for Firefox and Safari. Both use a non-persistent event page with direct DOMParser access. Delegates extraction to the shared pipeline (no offscreen document needed).
 
 **Content Script** (`src/content/content.ts`) — Injected into the active tab on demand. First attempts structured price extraction (JSON-LD → Open Graph → Microdata). If a price is auto-detected, shows a confirmation banner. Otherwise, enters a visual element picker mode where the user clicks on the price element.
 
-**Offscreen Document** (`src/offscreen/offscreen.ts`) — Fetches product HTML and parses it with DOMParser. Runs all extraction methods with logging, falls back to CSS selector. Used for background price re-checks since service workers can't use DOMParser. Both `offscreen.ts` and `background-document.ts` are thin wrappers that delegate to `shared/extraction-pipeline.ts`.
+**Offscreen Document** (`src/offscreen/offscreen.ts`) — Fetches product HTML and parses it with DOMParser. Runs all extraction methods with logging, falls back to CSS selector. Used for background price re-checks since service workers can't use DOMParser. Of the extension APIs Chrome gives it only `chrome.runtime`: the LLM functions of `shared/storage.ts` that run there send an `LLM_STORAGE` message to the service worker. Both `offscreen.ts` and `background-document.ts` are thin wrappers that delegate to `shared/extraction-pipeline.ts`.
 
 **Popup** (`src/popup/`) — Preact UI (360px) showing tracked products with price changes, refresh controls, and a "Track Price on This Page" button. Links to the dashboard for full management.
 
@@ -77,11 +77,14 @@ Static assets (`static/`) are copied into `dist/{chrome,firefox,edge,safari}/` b
 - `shared/storage.ts` — `chrome.storage.local` CRUD wrappers for products and check logs. All RMW writers are split into public locked entries (wrapped in `withStorageLock`) and private `*Unlocked` bodies; composite writers (e.g. `removeProduct`) call only the unlocked helpers to avoid reentrancy deadlock. Quota-exceeded writes trigger a prune-on-overflow retry via `withQuotaGuard` + `shared/storage-prune.ts`.
 - `shared/storage-lock.ts` / `shared/storage-prune.ts` — Storage atomicity primitives (single global `navigator.locks` lock, quota-overflow pruner).
 - `shared/logger.ts` — `createLogger(module)` for structured logging; set `globalThis.KEENSENSE_LOG_LEVEL = 'debug'` from the SW console to surface debug-level entries.
-- `shared/extraction.ts` — Multi-method structured price extraction (JSON-LD, Open Graph, Microdata) with diagnostic logging via `extractWithLog()`
+- `shared/extraction.ts` — Multi-method structured price extraction (JSON-LD, Open Graph, Microdata) with diagnostic logging via `extractWithLog()`. `extractStructuredAvailability()` reads the stock of the product or of the tracked variant. Pass both functions an `ExtractionContext` with the tracked variant's ID and attributes: without it they describe the product as a whole. `resolveVariant()` alone decides which variant is meant, so price, list price and stock come from the same one. When the product lists variants but not the tracked one, there is no price, and the stock is `unknown` unless every listed variant is sold out. When it lists none and states one price, that price counts even if the page words the option differently, but then the stock is `unknown` unless the product is sold out.
+- `shared/availability.ts` — `normalizeAvailability()` maps schema.org and Open Graph values to a `StockStatus`; `classifyText()` does the same for visible text in nine languages; `splitStockNote()` takes the note off an option label ("M - Only 2 left"), but leaves names ("Discontinued Edition")
+- `shared/size.ts` — `isSameSize()` tells that two labels name one size ("M" and "Medium", "EU 42" and "42", but not "UK 4" and "4"). `resolveVariant()` uses it for the `size` attribute only.
+- `shared/platform-data.ts` — `withPlatformData()` combines the page's structured data with the platform's own. The content script (tracking) and `runExtraction()` (checks) both call it: a rule added to one of them only makes the first check report a change that never happened.
 - `shared/extraction-pipeline.ts` — Split into `runExtraction()` (extraction from pre-fetched HTML) and `runExtractionPipeline()` (fetch + extraction). Both Chrome offscreen and Firefox background route pre-fetched HTML (tab acquisition) to `runExtraction()` and network acquisition to `runExtractionPipeline()`.
 - `shared/price.ts` — Price parsing (handles US/European formats), currency detection, formatting, URL normalization
 - `shared/platforms/` — Pluggable platform registry. Each retailer is a `PlatformModule` exporting `id`, `displayName`, `detect`, `constraints`, and optional `detectVariantState` / `extractVariantPrice` / `readProductId` / `canonicalizeUrl` / `detectChallenge` hooks. Adding a platform = one new file + one entry in `platforms/index.ts`. `chrome.storage` carries platform IDs as opaque strings; unknown IDs self-heal via `findPlatform()`. Variant strategies (`platforms/variant-strategies/index.ts`) live as a curated static array, not a pluggable registry; adding a new one is a one-file change with no automatic discovery.
-- `shared/acquisition-policy.ts` — `computeAcquisitionPolicy()` combines three layered sources — platform constraints (static), per-domain learned signals (TTL'd), default — into a single `AcquisitionPolicy` consumed by `routeAcquisition`. `detectBotSignals()` runs the generic vendor matcher *and* the platform's `detectChallenge` hook; an HTTP 200 + challenge body now correctly flips `backgroundFetchBlocked`.
+- `shared/acquisition-policy.ts` — `computeAcquisitionPolicy()` combines three layered sources — platform constraints (static), per-domain learned signals (TTL'd), default — into a single `AcquisitionPolicy` consumed by `routeAcquisition`. `detectBotSignals()` runs the generic vendor matcher *and* the platform's `detectChallenge` hook; an HTTP 200 + challenge body flips `backgroundFetchBlocked`. Match only markers of the page a vendor serves *instead of* the shop: ordinary pages also load Cloudflare's `challenge-platform` and Turnstile scripts.
 - `background/store-intelligence.ts` — Three-tier store analysis engine (Tier 1: deterministic heuristics in service worker, Tier 2a/2b: Chrome AI in offscreen document). Produces `StoreIntelligence` cached on `StoreProfile.intelligence`
 - `shared/recipe-promotion.ts` — Domain recipe generalization from per-product DSL recipes (structural similarity, selector generalization, template fingerprinting)
 - `utils/selector.ts` — CSS selector generation from clicked elements (id → data-* → itemprop → class → nth-of-type path)
@@ -99,13 +102,25 @@ Routing is driven by an `AcquisitionPolicy` (see `shared/acquisition-policy.ts`)
 - **Learned** (TTL'd per-domain): `backgroundFetchBlocked=true` (TTL: 24h) or `requiresJsForPrice=true` (TTL: 7d) escalates to tab-first.
 - **Default**: network-first with tab fallback.
 
-Tab budget per run: conservative (3/1), balanced (5/2), aggressive (8/4) for regular/variant checks. Tab-heavy marketplaces consume the budget more quickly — users with many such products may want the aggressive preset. Tab extraction uses a two-pass strategy: Pass 1 runs live-DOM extraction (structured data + CSS selector via `price-extractor.js`); Pass 2 captures `outerHTML` and routes through the full extraction engine.
+Two answers need a background tab, on manual checks too: a platform with `siteCharacteristics.loadsVariantStockByScript` (style-color) gave the price of the tracked variant but not its stock, or the page states only a price range and the product has a saved selector and variant actions. An open tab that gives such an answer does not replace the background tab.
+
+Tab budget per run: conservative (3/1), balanced (5/2), aggressive (8/4) for regular/variant checks. A product that needed a tab when the budget was used up is marked `isTabCheckDeferred`, and `orderForRun()` puts it first in the next run. Tab-heavy marketplaces consume the budget more quickly — users with many such products may want the aggressive preset. Tab extraction uses a two-pass strategy: Pass 1 runs live-DOM extraction (structured data + CSS selector via `price-extractor.js`); Pass 2 captures `outerHTML` and routes through the full extraction engine.
 
 ### Storage Discipline
 
 All writes to `chrome.storage.local` go through `shared/storage.ts` wrappers, which apply `withStorageLock` + `withQuotaGuard`. Internal cross-writer calls (e.g. `removeProduct` deleting recipes and check logs) call private `*Unlocked` helpers inside one lock acquisition — never the public locked entries — because `navigator.locks` is non-reentrant.
 
-The only sanctioned bypasses are: `popup/components/TrackedProductView.tsx` (writing the UI preference `keensense:popup:spark-range`), `shared/storage-prune.ts` (prune runs inside `withQuotaGuard`, must do bare writes), and `background/storage-migrations.ts` / `background-core.ts` (one-time migrations on install). Content-script reads of `storeProfiles` are allowed; writes must call `saveStoreProfile`.
+The only sanctioned bypasses are: `popup/components/TrackedProductView.tsx` (writing the UI preference `keensense:popup:spark-range`), `shared/storage-prune.ts` (prune runs inside `withQuotaGuard`, must do bare writes), and `background/migrations.ts` (one write of the data with its version and then the removal of old keys, without the quota guard, which deletes price history). Content-script reads of `storeProfiles` are allowed; writes must call `saveStoreProfile`.
+
+#### Changing what is stored
+
+`background/migrations.ts` brings saved data to the current schema version. It runs at every start of the background script and does nothing when the stored `schemaVersion` is current. Whatever reads products to write them back waits for it in `background-core.ts`.
+
+- A new optional field needs no migration when its absence already means the right thing.
+- Append a function to `MIGRATIONS` when a saved value would be invalid or mean something else to the new code: a renamed or required field, another unit, another form of a variant ID or option label. The version follows from the length of the list. Never edit or remove a function that has run on saved data.
+- Put old field names and formats only in the migration, not in `TrackedProduct` or the code that reads it.
+- To drop a top-level storage key, return it as `undefined`.
+- Keep `TrackedProduct` flat: `updateProduct()` merges only the top level, so a partial update of a nested object would lose its other fields.
 
 The default `historyRetentionDays` for new installs is 90 (down from 365). Existing users keep their stored value.
 
@@ -122,7 +137,7 @@ The default `historyRetentionDays` for new installs is 90 (down from 365). Exist
 
 ### Price Extraction Priority
 
-Extraction methods are tried in order: Platform Data (variant extraction) → JSON-LD → Open Graph → Microdata → DSL Recipe → CSS Selector → Chrome AI → Cloud LLM. Each attempt is logged in `CheckLogEntry.attempts` with timing data for diagnostics. All acquisition paths (tab and network) feed into the same unified extraction engine.
+Extraction methods are tried in order: Platform Data (variant extraction) → JSON-LD → Open Graph → Microdata → DSL Recipe → CSS Selector → Chrome AI → Cloud LLM. When the page's data tells the tracked variant from the others (`ScrapePriceResponse.trackedVariant` is set), the later methods do not run: they would read the default variant. `not_listed` and `unresolved` (e.g. the page states only a price range) are not errors: the last price stays, checks go on, and `TrackedProduct.priceMissingReason` makes the popup and dashboard say that the price is not updated. For `unresolved`, a tab may supply the price through the saved selector, but only if the options selected in it (`selectedAttributes` from `price-extractor.js`) are the tracked ones. Neither AI runs for a sold-out product: it may have no price, and an AI would take one from another product. Each attempt is logged in `CheckLogEntry.attempts` with timing data for diagnostics. All acquisition paths (tab and network) feed into the same unified extraction engine.
 
 ### Cross-Browser Support
 

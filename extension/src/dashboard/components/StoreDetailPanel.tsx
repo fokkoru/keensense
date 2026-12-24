@@ -21,7 +21,7 @@ interface StoreDetailPanelProps {
   onReanalyze: () => void;
   onViewLogs: () => void;
   onSaveNotes: (notes: string) => Promise<void>;
-  triggerRef?: preact.RefObject<HTMLElement>;
+  triggerRef?: preact.RefObject<HTMLElement | null>;
 }
 
 const CloseIcon = (
@@ -190,7 +190,7 @@ export function StoreDetailPanel({
             </div>
             {Object.keys(intelligence.methodSuccessRates).length > 0 && (
               <>
-                <div class="sx-perf-lbl" style={{ marginTop: 12 }}>
+                <div class="sx-perf-lbl" style={{ marginTop: '12px' }}>
                   Method success rates
                 </div>
                 <div class="sx-rates">
@@ -219,7 +219,7 @@ export function StoreDetailPanel({
               </>
             )}
             {profile.domainRecipe && (
-              <div class="sx-kv" style={{ marginTop: 10 }}>
+              <div class="sx-kv" style={{ marginTop: '10px' }}>
                 <div class="sx-kv-k">Domain recipe</div>
                 <div class="sx-kv-v">{profile.domainRecipeConfidence ?? 0}% confidence</div>
               </div>

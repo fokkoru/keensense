@@ -155,7 +155,7 @@ function SettingsView() {
     digest: 'off',
     llmEnabled: true,
     apiKey: '••••••••••••••••••••••',
-    model: 'gpt-4.1-nano',
+    model: '',
     chromeAi: true,
     aiBudget: 50,
     autoExport: false,
@@ -446,16 +446,14 @@ function SettingsView() {
             </SettingRow>
             <SettingRow
               label="Model"
-              desc="Choose the OpenAI model for extraction. Nano is cheapest, Mini is more capable."
+              desc="ID of an OpenAI model that supports Structured Outputs."
             >
-              <Select
+              <input
+                type="text"
+                className="settings-input"
                 value={s.model}
-                onChange={(v) => update('model', v)}
-                options={[
-                  { value: 'gpt-4.1-nano', label: 'GPT‑4.1 Nano (cheapest)' },
-                  { value: 'gpt-4.1-mini', label: 'GPT‑4.1 Mini' },
-                  { value: 'gpt-4o-mini',  label: 'GPT‑4o Mini' },
-                ]}
+                onChange={(e) => update('model', e.target.value)}
+                aria-label="OpenAI model"
               />
             </SettingRow>
             <SettingRow

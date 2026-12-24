@@ -8,6 +8,7 @@ import { magentoPlatform } from './magento';
 import { bigcommercePlatform } from './bigcommerce';
 import { squarespacePlatform } from './squarespace';
 import { prestashopPlatform } from './prestashop';
+import { styleColorPlatform } from './style-color';
 
 export type {
   PlatformModule,
@@ -19,11 +20,13 @@ export type {
   ResponseInfo,
   SiteCharacteristics,
 } from './types';
+export { isPriceWithheld } from './types';
 
 // Order matters: more specific platforms first. Adding a platform = one new import + one entry here.
-// Bazaar is hostname-bound: cheapest detection, list first.
+// Bazaar and style-color are hostname-bound: cheapest detection, list first.
 const REGISTRY: readonly PlatformModule[] = [
   bazaarPlatform,
+  styleColorPlatform,
   shopifyPlatform,
   woocommercePlatform,
   magentoPlatform,
@@ -73,9 +76,10 @@ export function extractVariantPrice(
   html: string,
   variantId: string | undefined,
   variantAttributes: Record<string, string> | undefined,
-  platform: PlatformModule | null
+  platform: PlatformModule | null,
+  url: URL
 ) {
-  return platform?.extractVariantPrice?.(doc, html, variantId, variantAttributes) ?? null;
+  return platform?.extractVariantPrice?.(doc, html, variantId, variantAttributes, url) ?? null;
 }
 
 export function listPlatformIds(): readonly string[] {

@@ -172,8 +172,6 @@ async function buildTarget({ browser, outdir, target, backgroundEntry, backgroun
   }
 }
 
-cpSync('node_modules/uplot/dist/uPlot.min.css', 'static/uPlot.min.css');
-
 rmSync('dist', { recursive: true, force: true });
 
 const targets = [

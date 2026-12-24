@@ -213,8 +213,8 @@ describe('transitionStatus', () => {
     expect(transitionStatus('degraded', { type: 'errors_cleared' })).toBe('degraded');
   });
 
-  it('error + errors_cleared → error (unchanged)', () => {
-    expect(transitionStatus('error', { type: 'errors_cleared' })).toBe('error');
+  it('error + errors_cleared → active', () => {
+    expect(transitionStatus('error', { type: 'errors_cleared' })).toBe('active');
   });
 });
 

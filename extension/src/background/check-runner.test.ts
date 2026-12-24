@@ -31,7 +31,7 @@ vi.mock('./check-lock', () => ({
   withCheckRunLock: vi.fn(async () => undefined),
 }));
 
-import { resumePermittedProducts } from './check-runner';
+import { orderForRun, resumePermittedProducts } from './check-runner';
 import { withCheckRunLock } from './check-lock';
 
 function makeBlocked(overrides: Partial<TrackedProduct> = {}): TrackedProduct {
@@ -55,6 +55,32 @@ function makeBlocked(overrides: Partial<TrackedProduct> = {}): TrackedProduct {
 }
 
 const adapter = {} as PlatformAdapter;
+
+describe('orderForRun', () => {
+  const limits = { regular: 1, variant: 1 };
+  const actions = [{ type: 'click' as const, selector: '#m' }];
+  const product = (id: string, lastCheckedAt: number, extra: Partial<TrackedProduct> = {}) =>
+    makeBlocked({ id, lastCheckedAt, ...extra });
+  const order = (...products: TrackedProduct[]) => orderForRun(products, limits).map((p) => p.id);
+
+  it('checks the products first that have waited longest', () => {
+    expect(order(product('new', 2), product('old', 1))).toEqual(['old', 'new']);
+  });
+
+  it('moves up as many products that still need a tab as each limit allows', () => {
+    const deferred = { isTabCheckDeferred: true };
+    const clicks = { variantSelector: { actions } };
+    expect(
+      order(
+        product('plain', 1),
+        product('variant 1', 2, { ...deferred, ...clicks }),
+        product('variant 2', 3, { ...deferred, ...clicks }),
+        product('regular 1', 4, deferred),
+        product('regular 2', 5, deferred)
+      )
+    ).toEqual(['variant 1', 'regular 1', 'plain', 'variant 2', 'regular 2']);
+  });
+});
 
 describe('resumePermittedProducts', () => {
   beforeEach(() => {

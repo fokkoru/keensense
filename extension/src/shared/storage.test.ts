@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   addProduct,
   removeProduct,
@@ -7,7 +7,13 @@ import {
   clearActiveCheck,
   checkLogKey,
   getCatalogSnapshot,
+  getLlmSettings,
+  getLlmTokensUsed,
+  recordLlmTokens,
+  updateLlmSettings,
+  DEFAULT_LLM_SETTINGS,
 } from './storage';
+import { MSG } from './messages';
 import type { TrackedProduct, ActiveCheckEntry, CheckLogEntry } from './types';
 import { STALE_CHECKING_UI_MS } from '../domain/constants';
 import { resetMockChrome } from '../test-setup';
@@ -179,4 +185,31 @@ describe('getCatalogSnapshot activeChecks filtering', () => {
     expect(snapshot.activeChecks.fresh).toBeDefined();
     expect(snapshot.activeChecks.stale).toBeUndefined();
   });
+});
+
+describe('LLM storage in an offscreen document, which has no chrome.storage', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('goes through the service worker', async () => {
+    const answers: Record<string, unknown> = {
+      getLlmSettings: { ...DEFAULT_LLM_SETTINGS, model: 'some-model' },
+      getLlmTokensUsed: 120,
+    };
+    const sendMessage = vi.fn(async ({ call }: { call: string }) => answers[call]);
+    vi.stubGlobal('chrome', { runtime: { sendMessage } });
+    expect((await getLlmSettings()).model).toBe('some-model');
+    expect(await getLlmTokensUsed()).toBe(120);
+    await recordLlmTokens(20);
+    expect(sendMessage).toHaveBeenLastCalledWith({
+      type: MSG.LLM_STORAGE,
+      call: 'recordLlmTokens',
+      tokens: 20,
+    });
+  });
+});
+
+it('saves a change of the LLM settings without undoing another', async () => {
+  await updateLlmSettings({ monthlyTokenLimit: 100 });
+  await updateLlmSettings({ model: 'some-model' });
+  expect(await getLlmSettings()).toMatchObject({ monthlyTokenLimit: 100, model: 'some-model' });
 });

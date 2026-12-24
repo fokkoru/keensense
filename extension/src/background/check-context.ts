@@ -1,3 +1,4 @@
+import type { TrackedProduct } from '../shared/types';
 import type { PlatformAdapter } from './platform';
 
 export interface CheckRunContext {
@@ -9,6 +10,11 @@ export interface CheckRunContext {
   signal: AbortSignal;
   remainingMs(reserveMs?: number): number;
   throwIfExpired(): void;
+}
+
+/** Which limit a background tab for the product counts against. */
+export function tabBudgetOf(product: TrackedProduct) {
+  return product.variantSelector?.actions.length ? 'variantTabScrapesBudget' : 'tabScrapesBudget';
 }
 
 export function createCheckRunContext(

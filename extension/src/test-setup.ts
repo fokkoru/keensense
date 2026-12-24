@@ -1,9 +1,3 @@
-if (typeof globalThis.CSS === 'undefined') {
-  (globalThis as unknown as { CSS: { escape: (s: string) => string } }).CSS = {
-    escape: (value: string): string => String(value).replace(/[^a-zA-Z0-9_-]/g, (ch) => `\\${ch}`),
-  };
-}
-
 // In-memory chrome.* mock for tests that exercise real storage paths.
 // Tests that prefer module-level mocking (vi.mock('../shared/storage', ...))
 // continue to work — those replace the storage module entirely and never reach

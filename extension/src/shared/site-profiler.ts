@@ -42,7 +42,7 @@ export function profileSite(input: ProfileInput): SiteTechnicalProfile {
   };
   const signals = detectBotSignals({ doc, html, response, platform });
 
-  const isChallengeResponse = httpStatus === 403 || httpStatus === 429 || httpStatus === 503;
+  const isChallengeResponse = httpStatus === 403 || httpStatus === 429;
   const backgroundFetchBlocked = isChallengeResponse || signals.isChallenge;
 
   return {

@@ -7,12 +7,15 @@ import {
 import {
   readVariesByFromJsonLd,
   readProductGroupIdFromJsonLd,
-  extractStructuredPrice,
+  extractWithLog,
   extractProductMeta,
+  type ExtractionLog,
 } from '../shared/extraction';
+import { withPlatformData } from '../shared/platform-data';
 import { deriveVariantFamilyId } from '../shared/variant-family';
 import { extractDomain, inferIsoCurrency } from '../shared/price';
-import type { ExtractionMethod } from '../shared/types';
+import { classifyText } from '../shared/availability';
+import type { ExtractionMethod, StorageData, StoreProfile } from '../shared/types';
 import type { ProductObservation, PageSignals } from '../shared/observation';
 import {
   collectLocaleSignals,
@@ -69,9 +72,9 @@ export async function gatherProductObservation(
   opts: GatherOptions = {}
 ): Promise<ProductObservation> {
   const domain = extractDomain(url);
-  let storeProfile: { technical?: { platform?: string } } | null = null;
+  let storeProfile: StoreProfile | null = null;
   try {
-    const data = await chrome.storage.local.get('storeProfiles');
+    const data = await chrome.storage.local.get<StorageData>('storeProfiles');
     storeProfile = data.storeProfiles?.[domain] ?? null;
   } catch {
     /* ignore */
@@ -156,25 +159,35 @@ export async function gatherProductObservation(
     },
   };
 
-  const structured = opts.runStructuredExtraction
-    ? safeStage('extractStructuredPrice', null, () => extractStructuredPrice(doc, { pageUrl: url }))
-    : null;
+  const variantContext = {
+    pageUrl: url,
+    variantId: variantState.variantId ?? undefined,
+    variantAttributes:
+      Object.keys(variantState.attributes).length > 0 ? variantState.attributes : undefined,
+  };
 
-  // Tier-1 fallback: platform-specific DOM extraction (e.g. marketplace buy-box).
-  // Mirrors production's runExtraction Tier-1 call, but runs AFTER structured here
-  // so retailers with JSON-LD/OG/microdata keep their existing winning method.
-  const platformData =
-    !structured && platform
-      ? safeStage('extractVariantPrice', null, () =>
-          extractVariantPrice(
-            doc,
-            doc.documentElement.outerHTML,
-            variantState.variantId ?? undefined,
-            Object.keys(variantState.attributes).length > 0 ? variantState.attributes : undefined,
-            platform
-          )
+  const extracted = safeStage<Omit<ExtractionLog, 'attempts'>>(
+    'extractWithLog',
+    { result: null, availability: 'unknown', currency: null },
+    () => extractWithLog(doc, variantContext)
+  );
+  const structured = opts.runStructuredExtraction ? extracted.result : null;
+
+  const platformData = platform
+    ? safeStage('extractVariantPrice', null, () =>
+        extractVariantPrice(
+          doc,
+          doc.documentElement.outerHTML,
+          variantContext.variantId,
+          variantContext.variantAttributes,
+          platform,
+          parsedUrl
         )
-      : null;
+      )
+    : null;
+  const page = withPlatformData(extracted, platformData, variantContext);
+  const isPlatformPrice = page.result?.method === 'platform_data';
+  const found = isPlatformPrice || opts.runStructuredExtraction ? page.result : null;
 
   const meta = opts.includeMeta
     ? safeStage('extractProductMeta', null, () => extractProductMeta(doc))
@@ -182,17 +195,29 @@ export async function gatherProductObservation(
 
   const availMulti = opts.availabilityText
     ? null
-    : safeStage('detectAvailabilityMulti', undefined, () => detectAvailabilityMulti(doc));
+    : safeStage('detectAvailabilityMulti', undefined, () =>
+        detectAvailabilityMulti(doc, page.availability)
+      );
 
-  const platformPriceText = platformData?.price != null ? String(platformData.price) : null;
-  const priceText = opts.priceText ?? structured?.price ?? platformPriceText ?? null;
+  let selectedAvailable = variantState.selectedVariantAvailable;
+  if (platformData?.availability === page.availability) {
+    if (page.availability === 'in_stock') selectedAvailable ??= true;
+    if (page.availability === 'out_of_stock') selectedAvailable ??= false;
+  }
+  // `true` may only mean that the option is not marked as disabled.
+  const isContradicted = availMulti?.method === 'structured' && availMulti.status !== 'in_stock';
+  const confirmed = classifyText(opts.availabilityText ?? '');
+  if (
+    selectedAvailable &&
+    (isContradicted || (confirmed !== 'unknown' && confirmed !== 'in_stock'))
+  ) {
+    selectedAvailable = null;
+  }
+
+  const priceText = opts.priceText ?? found?.price ?? null;
   const priceCurrency =
-    opts.currency ??
-    structured?.currency ??
-    platformData?.currency ??
-    (priceText ? inferIsoCurrency(priceText, doc) : null);
-  const priceMethod: ExtractionMethod | null =
-    opts.method ?? structured?.method ?? (platformData ? 'platform_data' : null);
+    opts.currency ?? found?.currency ?? (priceText ? inferIsoCurrency(priceText, doc) : null);
+  const priceMethod: ExtractionMethod | null = opts.method ?? found?.method ?? null;
 
   return {
     url,
@@ -208,7 +233,7 @@ export async function gatherProductObservation(
       attributes: variantState.attributes,
       actions: variantState.actions,
       familyId,
-      selectedAvailable: variantState.selectedVariantAvailable,
+      selectedAvailable,
     },
     availability: {
       text: opts.availabilityText ?? availMulti?.rawText ?? null,

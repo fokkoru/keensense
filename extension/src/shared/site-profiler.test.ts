@@ -68,7 +68,7 @@ describe('profileSite', () => {
   });
 
   it('detects Cloudflare challenge as bot protection', () => {
-    const html = '<html><body>challenge-platform detected</body></html>';
+    const html = '<html><body><script>window._cf_chl_opt = {}</script></body></html>';
     const doc = makeDoc(html);
     const profile = profileSite({ domain: 'example.com', doc, html });
     expect(profile.botProtection).toContain('cloudflare-challenge');
@@ -84,7 +84,8 @@ describe('profileSite', () => {
 
   it('flags backgroundFetchBlocked from HTTP 200 + platform challenge body', () => {
     // Arrange — Cloudflare-challenge HTML returns 200 in some configurations
-    const html = '<html><body>challenge-platform turnstile loaded</body></html>';
+    const html =
+      '<html><body><h1 data-translate="block_headline">Sorry, you have been blocked</h1></body></html>';
     const doc = makeDoc(html);
 
     // Act
@@ -133,6 +134,15 @@ describe('profileSite', () => {
     const profile = profileSite({ domain: 'store.example.com', doc, html });
     expect(profile.platform).toBe('prestashop');
   });
+});
+
+it.each([
+  [503, false],
+  [403, true],
+])('takes HTTP %i for a block: %s', (httpStatus, blocked) => {
+  const html = '<html><body>Service unavailable</body></html>';
+  const profile = profileSite({ domain: 'example.com', doc: makeDoc(html), html, httpStatus });
+  expect(profile.backgroundFetchBlocked).toBe(blocked);
 });
 
 describe('detectPlatform negative cases', () => {

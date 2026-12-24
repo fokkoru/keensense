@@ -38,7 +38,7 @@ vi.mock('../shared/storage', async () => {
       llmEnabled: false,
       provider: 'openai',
       apiKey: '',
-      model: 'gpt-4',
+      model: 'some-model',
       chromeAiEnabled: false,
     })),
     saveProductMeta: vi.fn(async () => undefined),
@@ -60,7 +60,6 @@ vi.mock('./notifier', () => ({
   notifyPriceDrop: vi.fn(async () => undefined),
   notifyPriceAppeared: vi.fn(async () => undefined),
   notifyDiscountDetected: vi.fn(async () => undefined),
-  notifyVariantStockChange: vi.fn(),
   notifyProductGone: vi.fn(),
   notifyPageChanged: vi.fn(),
 }));

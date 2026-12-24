@@ -10,6 +10,8 @@ import {
   listPlatformIds,
 } from '../index';
 
+const PAGE = new URL('https://shop.example.com/products/widget');
+
 function makeDoc(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
 }
@@ -153,7 +155,7 @@ describe('platform registry', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = extractVariantPrice(doc, html, '123', undefined, bigcommerce);
+    const result = extractVariantPrice(doc, html, '123', undefined, bigcommerce, PAGE);
 
     // Assert
     expect(result).toBeNull();
@@ -166,7 +168,7 @@ describe('platform registry', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = extractVariantPrice(doc, html, undefined, undefined, shopify);
+    const result = extractVariantPrice(doc, html, undefined, undefined, shopify, PAGE);
 
     // Assert
     expect(result).toBeNull();

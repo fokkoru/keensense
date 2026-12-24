@@ -29,7 +29,7 @@ describe('runExtraction — currency inference at response boundary', () => {
       llmEnabled: false,
       provider: 'openai',
       apiKey: '',
-      model: 'gpt-4.1-nano',
+      model: 'some-model',
       chromeAiEnabled: false,
     });
     chromeAiMock.isChromeAiAvailable.mockResolvedValue(false);
@@ -95,7 +95,7 @@ describe('runExtraction — platform_data without variant context', () => {
       llmEnabled: false,
       provider: 'openai',
       apiKey: '',
-      model: 'gpt-4.1-nano',
+      model: 'some-model',
       chromeAiEnabled: false,
     });
     chromeAiMock.isChromeAiAvailable.mockResolvedValue(false);
@@ -188,6 +188,92 @@ describe('runExtraction — platform_data without variant context', () => {
 
     // Assert
     expect(response.extractionMethod).toBe('platform_data');
-    expect(response.price).toBe('42');
+    expect(response.price).toBe('42.00');
+  });
+});
+
+describe('runExtraction — cloud LLM gate', () => {
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('does not ask a cloud LLM without a model', async () => {
+    storageMock.getLlmSettings.mockResolvedValue({
+      llmEnabled: true,
+      provider: 'openai',
+      apiKey: 'sk',
+      model: '',
+      chromeAiEnabled: false,
+    });
+
+    const response = await runExtraction({
+      url: 'https://example.com/p/1',
+      html: '<p>nothing</p>',
+      allowLlmRegeneration: true,
+    });
+
+    expect(response.attempts.map((a) => a.method)).not.toContain('llm');
+  });
+});
+
+describe('runExtraction — AI', () => {
+  const on = {
+    llmEnabled: true,
+    provider: 'openai',
+    apiKey: 'sk',
+    model: 'm',
+    chromeAiEnabled: true,
+  };
+  const page = (body: string) =>
+    runExtraction({
+      url: 'https://example.com/p/1',
+      html: `<html><body>${body}</body></html>`,
+      allowLlmRegeneration: true,
+    });
+  const answer = (price: string) => ({
+    price,
+    currency: '$',
+    originalPrice: null,
+    discountPercent: null,
+  });
+
+  beforeEach(() => {
+    storageMock.getLlmSettings.mockResolvedValue({ ...on, llmEnabled: false });
+    chromeAiMock.isChromeAiAvailable.mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    vi.resetAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['<p>Only 1.299,00 €</p>', '1299.00', '1299.00'],
+    ['<p>1 299,00 ₽</p>', '1299.00', '1299.00'],
+    ['<p>Size 42 &nbsp; 1&nbsp;299,00 ₽</p>', '1299.00', '1299.00'],
+    ["<p>CHF 1'299.00</p>", '1299.00', '1299.00'],
+    ['<p>Call us</p>', '29.99', null],
+  ])(
+    'takes the price of the built-in AI only if the page states it: %s',
+    async (body, found, price) => {
+      chromeAiMock.extractViaChromeAi.mockResolvedValue(answer(found));
+      expect((await page(body)).price).toBe(price);
+    }
+  );
+
+  it('does not look for the price of a sold-out product, which may have none', async () => {
+    const soldOut = { '@type': 'Product', offers: { availability: 'OutOfStock' } };
+    chromeAiMock.extractViaChromeAi.mockResolvedValue(answer('$15'));
+    const body = `<p>See also: Hat $15</p><script type="application/ld+json">${JSON.stringify(soldOut)}</script>`;
+    expect(await page(body)).toMatchObject({ price: null, availability: 'out_of_stock' });
+  });
+
+  it('sends nothing to OpenAI once the user has turned it off during the check', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    storageMock.getLlmSettings.mockResolvedValueOnce(on);
+    chromeAiMock.extractViaChromeAi.mockResolvedValue(answer(''));
+    await page('<p>Call us</p>');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

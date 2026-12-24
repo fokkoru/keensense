@@ -49,7 +49,7 @@ export function computeMenuPosition(
 }
 
 interface MenuPortalProps {
-  triggerRef: RefObject<HTMLElement>;
+  triggerRef: RefObject<HTMLElement | null>;
   onClose: () => void;
   surfaceClass: string;
   children: ComponentChildren;

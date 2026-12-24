@@ -10,12 +10,7 @@ import { discountPercent } from '../../domain/predicates';
 import { formatPrice } from '../../shared/price';
 
 export type ChipCategory =
-  | 'stock'
-  | 'variant'
-  | 'list'
-  | 'page_observed'
-  | 'history_inference'
-  | 'store_inference';
+  'stock' | 'variant' | 'list' | 'page_observed' | 'history_inference' | 'store_inference';
 
 export interface DisplayChip {
   id: string;

@@ -9,18 +9,8 @@ import type {
   ProductList,
   ProductMeta,
   ProductVariant,
-  StockStatus,
   TrackedProduct,
 } from '../../shared/types';
-
-type KnownStockStatus = Exclude<StockStatus, 'unknown'>;
-
-export const STOCK_BADGES: Record<KnownStockStatus, { label: string; cls: string }> = {
-  in_stock: { label: 'In Stock', cls: 'stock-in' },
-  out_of_stock: { label: 'Out of Stock', cls: 'stock-out' },
-  back_order: { label: 'Back Order', cls: 'stock-backorder' },
-  discontinued: { label: 'Discontinued', cls: 'stock-discontinued' },
-};
 
 export function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;

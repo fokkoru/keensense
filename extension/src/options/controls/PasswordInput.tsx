@@ -20,7 +20,8 @@ export function PasswordInput({
   return (
     <div class="settings-input-wrap">
       <input
-        type={visible ? 'text' : 'password'}
+        // Preact's types take one literal input type, not a union of them.
+        {...(visible ? { type: 'text' } : { type: 'password' })}
         class="settings-input password"
         aria-label={ariaLabel}
         autocomplete="off"

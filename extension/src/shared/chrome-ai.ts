@@ -14,6 +14,7 @@ interface LanguageModelApi {
   }) => Promise<{ prompt: (text: string) => Promise<string>; destroy: () => void }>;
 }
 
+/** Whether the model is on the device: Chrome downloads it only after a click. */
 export async function isChromeAiAvailable(): Promise<boolean> {
   const LM = (globalThis as Record<string, unknown>).LanguageModel as LanguageModelApi | undefined;
   if (!LM || typeof LM.availability !== 'function') return false;
@@ -22,7 +23,7 @@ export async function isChromeAiAvailable(): Promise<boolean> {
       expectedInputs: [{ type: 'text', languages: ['en'] }],
       expectedOutputs: [{ type: 'text', languages: ['en'] }],
     });
-    return status !== 'unavailable';
+    return status === 'available';
   } catch {
     return false;
   }

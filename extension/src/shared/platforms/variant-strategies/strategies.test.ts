@@ -39,6 +39,13 @@ describe('nativeSelectStrategy', () => {
   });
 });
 
+it('nativeSelectStrategy leaves out the caption settings of a video player', () => {
+  const root = makeDoc(`<div class="vjs-modal-dialog vjs-text-track-settings"><fieldset>
+    <legend>Font Size</legend><select><option value="0.50">50%</option></select>
+    </fieldset></div>`);
+  expect(nativeSelectStrategy.detect(makeCtx(root))).toEqual([]);
+});
+
 describe('nativeRadioStrategy', () => {
   it('emits available=true for in-stock checked radio', () => {
     const doc = makeDoc(`

@@ -20,7 +20,7 @@ import { ListPickerPopover } from './components/shared/ListPickerPopover';
 import { useCatalogSnapshot } from '../shared/use-catalog-snapshot';
 import { applyDisplaySettings } from '../shared/apply-display-settings';
 import { isChromeAiAvailable } from '../shared/chrome-ai';
-import { hasDroppedBelowBaseline } from '../domain/predicates';
+import { hasDroppedBelowBaseline, isLlmActive } from '../domain/predicates';
 import {
   RefreshIcon,
   PlayIcon,
@@ -269,7 +269,7 @@ export function App() {
           : 'Nothing to track on this page';
 
   const aiEnabled = !!(
-    snapshot?.llmSettings?.llmEnabled ||
+    isLlmActive(snapshot?.llmSettings) ||
     (snapshot?.llmSettings?.chromeAiEnabled && chromeAiAvailable)
   );
 

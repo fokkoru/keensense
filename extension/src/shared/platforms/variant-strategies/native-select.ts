@@ -14,6 +14,8 @@ export const nativeSelectStrategy: VariantStrategy = {
     const signals: VariantSignal[] = [];
     root.querySelectorAll('select').forEach((node) => {
       const select = node as HTMLSelectElement;
+      // The caption settings of the video.js player: "Color: White", "Font Size: 50%"
+      if (select.closest('.vjs-text-track-settings')) return;
       const broadOOS = isElementUnavailable(select);
       const highConfOOS = isHighConfidenceUnavailable(select);
       if (broadOOS && !highConfOOS) return;
@@ -26,12 +28,10 @@ export const nativeSelectStrategy: VariantStrategy = {
       if (!value && !label) return;
       if (label && PLACEHOLDER_OPTION_RE.test(label)) return;
       if (!value && label && PLACEHOLDER_OPTION_RE.test(value)) return;
-      const finalValue = label || value;
-      if (!finalValue) return;
       signals.push({
         axis,
-        value: finalValue,
-        available: highConfOOS ? false : true,
+        value: label || value,
+        available: !highConfOOS,
         action: {
           type: 'select',
           selector: buildSelectSelector(select),

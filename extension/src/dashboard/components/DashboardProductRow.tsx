@@ -317,6 +317,17 @@ export function DashboardProductRow({
               <span class={`stock-text stock-${stockTone}`}>{stockLabel}</span>
             </>
           )}
+          {product.priceMissingReason && product.currentPrice !== null && !paused && (
+            <>
+              <span class="identity-dot">·</span>
+              <span
+                class="stock-text stock-low"
+                title="The page gave no price for this option at the last check"
+              >
+                Price not updated
+              </span>
+            </>
+          )}
         </div>
       </div>
 

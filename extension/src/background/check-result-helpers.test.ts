@@ -55,14 +55,12 @@ function makePrevSnapshot(
     price: number | null;
     stock: StockStatus;
     extractionMethod: TrackedProduct['extractionMethod'];
-    variantStock: Record<string, StockStatus>;
   }> = {}
 ) {
   return {
     price: 100 as number | null,
     stock: 'unknown' as StockStatus,
     extractionMethod: 'schema_jsonld' as TrackedProduct['extractionMethod'],
-    variantStock: {} as Record<string, StockStatus>,
     ...overrides,
   };
 }
@@ -82,7 +80,6 @@ describe('applyRecipeOutcome', () => {
     applyRecipeOutcome(draft, response, false, now);
 
     // Assert
-    expect(draft.recipeGeneratedAt).toBe(now);
     expect(draft.lastRegenAttemptAt).toBe(now);
     expect(draft.extractionMethod).toBe('recipe');
   });
@@ -98,7 +95,6 @@ describe('applyRecipeOutcome', () => {
 
     // Assert
     expect(draft.lastRegenAttemptAt).toBe(now);
-    expect(draft.recipeGeneratedAt).toBeUndefined();
   });
 
   it('does nothing when no recipe and no regeneration', () => {
@@ -112,7 +108,6 @@ describe('applyRecipeOutcome', () => {
     applyRecipeOutcome(draft, response, false, now);
 
     // Assert
-    expect(draft.recipeGeneratedAt).toBe(before.recipeGeneratedAt);
     expect(draft.lastRegenAttemptAt).toBe(before.lastRegenAttemptAt);
   });
 });

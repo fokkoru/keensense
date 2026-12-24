@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { bazaarPlatform } from '../bazaar';
 
+const PAGE = new URL('https://www.bazaar.com/dp/B0C1Q937N1');
+
 function makeDoc(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
 }
@@ -135,7 +137,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0C1Q937N1', undefined);
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0C1Q937N1', undefined, PAGE);
 
     // Assert
     expect(result?.price).toBeCloseTo(24.99, 5);
@@ -148,7 +150,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0C1Q937N1', undefined);
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0C1Q937N1', undefined, PAGE);
 
     // Assert
     expect(result).toBeNull();
@@ -166,7 +168,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0C1Q937N1', undefined);
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0C1Q937N1', undefined, PAGE);
 
     // Assert
     expect(result?.availability).toBe('out_of_stock');
@@ -189,7 +191,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0C1Q937N1', undefined);
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0C1Q937N1', undefined, PAGE);
 
     // Assert
     expect(result?.price).toBeCloseTo(24.99, 5);
@@ -211,7 +213,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0C1Q937N1', undefined);
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0C1Q937N1', undefined, PAGE);
 
     // Assert
     expect(result?.price).toBeCloseTo(39.99, 5);
@@ -233,7 +235,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B09642KTF3', undefined);
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B09642KTF3', undefined, PAGE);
 
     // Assert — iterates past the empty match and finds the populated one
     expect(result?.price).toBeCloseTo(54.74, 5);
@@ -252,7 +254,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined);
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined, PAGE);
 
     // Assert
     expect(result?.price).toBe(1427.59);
@@ -264,7 +266,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined);
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined, PAGE);
 
     // Assert
     expect(result?.price).toBe(1427.59);
@@ -276,7 +278,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined);
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined, PAGE);
 
     // Assert
     expect(result?.price).toBe(1299.99);
@@ -288,7 +290,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined);
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'B0FRKK475P', undefined, PAGE);
 
     // Assert
     expect(result?.price).toBe(24.99);
@@ -308,7 +310,7 @@ describe('bazaarPlatform.extractVariantPrice', () => {
     const doc = makeDoc(html);
 
     // Act
-    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'X', undefined);
+    const result = bazaarPlatform.extractVariantPrice!(doc, html, 'X', undefined, PAGE);
 
     // Assert
     expect(result).toBeNull();

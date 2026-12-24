@@ -6,6 +6,7 @@ import { runExtractionPipeline, runExtraction } from '../shared/extraction-pipel
 import { fetchHtml } from '../shared/fetch-html';
 import { getLlmSettings } from '../shared/storage';
 import { enrichProduct } from '../shared/llm-extraction';
+import { isLlmActive } from '../domain/predicates';
 
 const firefoxAdapter: PlatformAdapter = {
   async openScrapeContext() {},
@@ -46,7 +47,7 @@ const firefoxAdapter: PlatformAdapter = {
         html = fetched;
       }
       const settings = await getLlmSettings();
-      if (!settings.llmEnabled || !settings.apiKey) return null;
+      if (!isLlmActive(settings)) return null;
       return await enrichProduct(html, settings);
     } catch {
       return null;

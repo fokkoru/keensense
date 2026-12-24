@@ -6,6 +6,7 @@ import type {
   ResponseInfo,
 } from './types';
 import type { VariantAction } from '../types';
+import { classifyText } from '../availability';
 import { parsePrice } from '../price';
 
 const BAZAAR_TLDS = new Set([
@@ -85,15 +86,14 @@ function extractVariantPrice(
   // marketplace platform: 1 ASIN = 1 URL = 1 variant. The page always shows the price for the
   // current ASIN — defensively scope to the buy-box and ignore accessory rails.
   const buy = pickBuyBoxPrice(doc);
-  if (!buy) return null;
-  const price = parsePrice(buy.text);
-  if (price === null) return null;
+  const price = buy ? parsePrice(buy.text) : null;
 
-  const availabilityText =
-    doc.querySelector('#twisterAvailability, #availability')?.textContent ?? '';
-  const availability = /currently unavailable|out of stock/i.test(availabilityText)
-    ? 'out_of_stock'
-    : 'in_stock';
+  const stated = classifyText(
+    doc.querySelector('#twisterAvailability, #availability')?.textContent ?? ''
+  );
+  // A buy-box price without a stock note means the item can be bought.
+  const availability = stated === 'unknown' && price !== null ? 'in_stock' : stated;
+  if (price === null && availability === 'unknown') return null;
 
   return {
     price,

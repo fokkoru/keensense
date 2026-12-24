@@ -164,5 +164,5 @@ export function storeTypeTrustLevel(storeType: string | null | undefined): 'neut
 // --- LLM ---
 
 export function isLlmActive(settings: LlmSettings | null | undefined): boolean {
-  return !!(settings?.llmEnabled && settings.apiKey);
+  return !!(settings?.llmEnabled && settings.apiKey && settings.model);
 }

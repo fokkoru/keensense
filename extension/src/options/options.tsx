@@ -4,15 +4,19 @@ import {
   getSettings,
   updateSettings,
   getLlmSettings,
-  saveLlmSettings,
+  getLlmTokensUsed,
+  updateLlmSettings,
   clearCheckLogs,
   resetSettings,
+  clearAllData,
 } from '../shared/storage';
 import type { ExtensionSettings, LlmSettings } from '../shared/types';
-import { generateObject } from '../shared/llm';
+import { generateObject, listModels, requestApiAccess } from '../shared/llm';
+import { isLlmActive } from '../domain/predicates';
 import { Toggle } from './controls/Toggle';
 import { Radio } from './controls/Radio';
 import { PasswordInput } from './controls/PasswordInput';
+import { TextInput } from './controls/TextInput';
 import { NumberInput } from './controls/NumberInput';
 import { SettingRow } from './controls/SettingRow';
 import { SettingCard } from './controls/SettingCard';
@@ -119,6 +123,10 @@ export function Options({ embedded }: OptionsProps = {}) {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [testStatus, setTestStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
   const [testError, setTestError] = useState('');
+  const [modelList, setModelList] = useState<{ apiKey: string; ids: string[]; error?: string }>();
+  const modelListKey = useRef('');
+  const testedLlm = useRef<LlmSettings | null>(null);
+  const [tokensUsed, setTokensUsed] = useState(0);
   const [chromeAiAvailable, setChromeAiAvailable] = useState(false);
   const [storageUsage, setStorageUsage] = useState<number | null>(null);
   const [activeSection, setActiveSection] = useState<string>('storage');
@@ -142,9 +150,10 @@ export function Options({ embedded }: OptionsProps = {}) {
   }, []);
 
   async function loadSettings() {
-    const [s, l] = await Promise.all([getSettings(), getLlmSettings()]);
+    const [s, l, used] = await Promise.all([getSettings(), getLlmSettings(), getLlmTokensUsed()]);
     setSettings(s);
     setLlm(l);
+    setTokensUsed(used);
   }
 
   async function refreshStorageUsage() {
@@ -184,10 +193,11 @@ export function Options({ embedded }: OptionsProps = {}) {
 
   async function handleLlmUpdate(updates: Partial<LlmSettings>) {
     if (!llm) return;
-    const next = { ...llm, ...updates };
-    setLlm(next);
+    setLlm({ ...llm, ...updates });
+    testedLlm.current = null;
+    setTestStatus('idle');
     setSaveStatus('saving');
-    await saveLlmSettings(next);
+    await updateLlmSettings(updates);
     showSaved();
   }
 
@@ -208,14 +218,31 @@ export function Options({ embedded }: OptionsProps = {}) {
     setConfirming(null);
   }
 
+  async function loadModels() {
+    const apiKey = llm?.apiKey;
+    if (!apiKey || modelListKey.current === apiKey) return;
+    modelListKey.current = apiKey;
+    let list: { apiKey: string; ids: string[]; error?: string };
+    try {
+      list = { apiKey, ids: await listModels(apiKey) };
+    } catch (e: unknown) {
+      list = { apiKey, ids: [], error: e instanceof Error ? e.message : String(e) };
+    }
+    // An answer for an older key can arrive after the one for the current key.
+    if (modelListKey.current !== apiKey) return;
+    setModelList(list);
+    if (list.error) modelListKey.current = '';
+  }
+
   async function handleTestConnection() {
-    if (!llm?.apiKey) return;
+    if (!llm) return;
+    testedLlm.current = llm;
     setTestStatus('testing');
     setTestError('');
+    await requestApiAccess();
     try {
       await generateObject<{ ok: boolean }>({
-        apiKey: llm.apiKey,
-        model: llm.model,
+        settings: llm,
         systemPrompt: 'Respond with the provided JSON schema.',
         userPrompt: 'Test connection.',
         jsonSchema: {
@@ -224,14 +251,18 @@ export function Options({ embedded }: OptionsProps = {}) {
           required: ['ok'],
           additionalProperties: false,
         },
-        maxTokens: 16,
       });
+      if (testedLlm.current !== llm) return;
       setTestStatus('success');
+      setTimeout(() => setTestStatus((status) => (status === 'success' ? 'idle' : status)), 4000);
     } catch (e: unknown) {
+      if (testedLlm.current !== llm) return;
+      // Stays until the next test or change: it is what tells the user what to fix.
       setTestStatus('error');
       setTestError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setTokensUsed(await getLlmTokensUsed());
     }
-    setTimeout(() => setTestStatus('idle'), 4000);
   }
 
   async function handleClearHistory() {
@@ -249,7 +280,7 @@ export function Options({ embedded }: OptionsProps = {}) {
   }
 
   async function handleDeleteEverything() {
-    await chrome.storage.local.clear();
+    await clearAllData();
     await loadSettings();
     await refreshStorageUsage();
     cancelConfirm();
@@ -262,6 +293,9 @@ export function Options({ embedded }: OptionsProps = {}) {
   }, [storageUsage]);
 
   if (!settings || !llm) return null;
+
+  const listed = modelList?.apiKey === llm.apiKey ? modelList : undefined;
+  const missing = [!llm.apiKey && 'an API key', !llm.model && 'a model'].filter(Boolean);
 
   function jumpTo(id: string) {
     setActiveSection(id);
@@ -494,12 +528,17 @@ export function Options({ embedded }: OptionsProps = {}) {
         >
           <SettingRow
             label="Enable LLM extraction"
-            desc="When traditional methods fail, use AI to extract prices. Requires an OpenAI API key."
+            desc={`When traditional methods fail, use AI to extract prices. Requires an OpenAI API key and a model.${
+              llm.llmEnabled && missing.length ? ` Add ${missing.join(' and ')} to start.` : ''
+            }`}
           >
             <Toggle
               ariaLabel="Enable LLM extraction"
               on={llm.llmEnabled}
-              onChange={(v) => handleLlmUpdate({ llmEnabled: v })}
+              onChange={(v) => {
+                if (v) void requestApiAccess();
+                handleLlmUpdate({ llmEnabled: v });
+              }}
             />
           </SettingRow>
           <SettingRow
@@ -509,26 +548,26 @@ export function Options({ embedded }: OptionsProps = {}) {
             <PasswordInput
               ariaLabel="OpenAI API key"
               value={llm.apiKey}
-              onInput={(v) => handleLlmUpdate({ apiKey: v })}
+              onInput={(v) => handleLlmUpdate({ apiKey: v.trim() })}
               disabled={!llm.llmEnabled}
             />
           </SettingRow>
           <SettingRow
             label="Model"
-            desc="Choose the OpenAI model for extraction. Nano is cheapest, Mini is more capable."
+            desc={`ID of an OpenAI model that supports Structured Outputs.${
+              listed?.error ? ` Could not load the model list: ${listed.error}` : ''
+            }`}
           >
-            <SelectInput<string>
+            <TextInput
               ariaLabel="OpenAI model"
               value={llm.model}
-              onChange={(v) => handleLlmUpdate({ model: v })}
-              options={[
-                { value: 'gpt-4.1-nano', label: 'GPT-4.1 Nano (cheapest)' },
-                { value: 'gpt-4o-mini', label: 'GPT-4o Mini' },
-                { value: 'gpt-4.1-mini', label: 'GPT-4.1 Mini' },
-              ]}
+              suggestions={listed?.ids}
+              onFocus={loadModels}
+              onInput={(v) => handleLlmUpdate({ model: v.trim() })}
+              disabled={!llm.llmEnabled}
             />
           </SettingRow>
-          {llm.llmEnabled && llm.apiKey && (
+          {isLlmActive(llm) && (
             <SettingRow
               label="Test connection"
               desc={
@@ -538,7 +577,7 @@ export function Options({ embedded }: OptionsProps = {}) {
                     ? testError
                     : testStatus === 'testing'
                       ? 'Testing…'
-                      : 'Send a test request to verify your API key works.'
+                      : 'Send a test request to check your API key and model.'
               }
             >
               <button
@@ -564,20 +603,14 @@ export function Options({ embedded }: OptionsProps = {}) {
             </SettingRow>
           )}
           <SettingRow
-            label="Monthly AI budget"
-            desc={
-              llm.monthlyBudgetCents && llm.monthlyBudgetCents > 0
-                ? `Stop sending requests after ${llm.monthlyBudgetCents}¢ this month. Resets on the 1st.`
-                : 'Set a hard ceiling (in cents) on monthly AI spend. Set 0 to disable the cap.'
-            }
+            label="Monthly token limit"
+            desc={`${tokensUsed} tokens used this month. No new request starts at the limit until the 1st; one under way can go over it. 0 = no limit.`}
           >
             <NumberInput
-              ariaLabel="Monthly AI budget in cents"
-              unit="¢"
+              ariaLabel="Monthly token limit"
               min={0}
-              step={10}
-              value={llm.monthlyBudgetCents ?? 0}
-              onInput={(v) => handleLlmUpdate({ monthlyBudgetCents: Math.max(0, Math.round(v)) })}
+              value={llm.monthlyTokenLimit ?? 0}
+              onInput={(v) => handleLlmUpdate({ monthlyTokenLimit: Math.max(0, Math.round(v)) })}
             />
           </SettingRow>
         </SettingCard>

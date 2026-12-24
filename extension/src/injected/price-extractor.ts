@@ -1,7 +1,8 @@
-import { extractProductMeta } from '../shared/extraction';
-import type { ExtractionMethod, ProductMeta } from '../shared/types';
+import { readVariesByFromJsonLd } from '../shared/extraction';
+import { detectPlatform, detectVariantState } from '../shared/platforms';
+import type { ExtractionMethod } from '../shared/types';
 
-interface InjectedResult {
+export interface InjectedResult {
   price: string | null;
   currency: string | null;
   extractionMethod: ExtractionMethod | null;
@@ -13,24 +14,26 @@ interface InjectedResult {
     currency: string | null;
     error: string | null;
   }>;
-  meta?: ProductMeta;
+  /** The options selected on the page now, named as when the product was tracked. */
+  selectedAttributes: Record<string, string>;
 }
 
 function run(): InjectedResult {
-  const meta = extractProductMeta(document);
+  const url = new URL(location.href);
+  const platform = detectPlatform(document, document.documentElement.outerHTML, url);
+  const knownAxes = readVariesByFromJsonLd(document);
 
   return {
     price: null,
     currency: null,
     extractionMethod: null,
     attempts: [],
-    meta,
+    selectedAttributes: detectVariantState(document, url, platform, { knownAxes }).attributes,
   };
 }
 
 const selector = (globalThis as Record<string, unknown>).__keensenseSelectorArg as
-  | string
-  | undefined;
+  string | undefined;
 const selectorResult = selector ? document.querySelector(selector) : null;
 
 const baseResult = run();

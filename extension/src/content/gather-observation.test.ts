@@ -10,16 +10,18 @@ const platformsMock = vi.hoisted(() => ({
 const extractionMock = vi.hoisted(() => ({
   readVariesByFromJsonLd: vi.fn(),
   readProductGroupIdFromJsonLd: vi.fn(),
-  extractStructuredPrice: vi.fn(),
+  extractWithLog: vi.fn(),
   extractProductMeta: vi.fn(),
-  // Imported by page-extraction.ts (detectAvailabilityMulti); mocked so the real
-  // detector falls through to its DOM heuristics in these tests.
-  extractStructuredAvailability: vi.fn(),
-  normalizeAvailability: vi.fn(),
 }));
 
-vi.mock('../shared/platforms', () => platformsMock);
-vi.mock('../shared/extraction', () => extractionMock);
+vi.mock('../shared/platforms', async (original) => ({
+  ...(await original<object>()),
+  ...platformsMock,
+}));
+vi.mock('../shared/extraction', async (original) => ({
+  ...(await original<object>()),
+  ...extractionMock,
+}));
 
 import { gatherProductObservation } from './gather-observation';
 
@@ -39,10 +41,8 @@ function setDefaults(): void {
   platformsMock.extractVariantPrice.mockReturnValue(null);
   extractionMock.readVariesByFromJsonLd.mockReturnValue(undefined);
   extractionMock.readProductGroupIdFromJsonLd.mockReturnValue(undefined);
-  extractionMock.extractStructuredPrice.mockReturnValue(null);
+  extractionMock.extractWithLog.mockReturnValue({ result: null, availability: 'unknown' });
   extractionMock.extractProductMeta.mockReturnValue(null);
-  extractionMock.extractStructuredAvailability.mockReturnValue('unknown');
-  extractionMock.normalizeAvailability.mockReturnValue('unknown');
 }
 
 describe('gatherProductObservation — per-stage isolation', () => {
@@ -87,9 +87,9 @@ describe('gatherProductObservation — per-stage isolation', () => {
     ).toBe(true);
   });
 
-  it('returns an observation with null price when extractStructuredPrice throws', async () => {
+  it('returns an observation with null price when extractWithLog throws', async () => {
     // Arrange
-    extractionMock.extractStructuredPrice.mockImplementation(() => {
+    extractionMock.extractWithLog.mockImplementation(() => {
       throw new Error('extraction boom');
     });
     const doc = makeDoc('<html><body><h1>Product</h1></body></html>');
@@ -110,7 +110,7 @@ describe('gatherProductObservation — per-stage isolation', () => {
         (args: unknown[]) =>
           typeof args[2] === 'object' &&
           args[2] !== null &&
-          (args[2] as { stage?: string }).stage === 'extractStructuredPrice'
+          (args[2] as { stage?: string }).stage === 'extractWithLog'
       )
     ).toBe(true);
   });
@@ -179,28 +179,6 @@ describe('gatherProductObservation — platform_data fallback', () => {
     expect(observation.price.text).toBe('179.99');
     expect(observation.price.method).toBe('platform_data');
     expect(observation.price.currency).toBe('$');
-  });
-
-  it('does NOT call extractVariantPrice when structured already succeeded', async () => {
-    // Arrange — structured returns a result; Tier-1 must not be invoked
-    const platform = { id: 'shopify' } as Parameters<typeof platformsMock.findPlatform>[0];
-    platformsMock.detectPlatform.mockReturnValue(platform as never);
-    extractionMock.extractStructuredPrice.mockReturnValue({
-      price: '42.00',
-      currency: 'USD',
-      method: 'schema_jsonld',
-    });
-    const doc = makeDoc('<html><body></body></html>');
-
-    // Act
-    const observation = await gatherProductObservation(doc, 'https://shop.example.com/products/x', {
-      runStructuredExtraction: true,
-    });
-
-    // Assert — structured wins, platform_data not even attempted
-    expect(platformsMock.extractVariantPrice).not.toHaveBeenCalled();
-    expect(observation.price.text).toBe('42.00');
-    expect(observation.price.method).toBe('schema_jsonld');
   });
 
   it('skips platform_data when no platform module is detected', async () => {
@@ -299,7 +277,7 @@ describe('gatherProductObservation — availability.selector propagation', () =>
 
   it('coerces the structured method empty-string selector to null', async () => {
     // Arrange — structured availability fires (Strategy 0), which returns selector ''
-    extractionMock.extractStructuredAvailability.mockReturnValue('out_of_stock');
+    extractionMock.extractWithLog.mockReturnValue({ result: null, availability: 'out_of_stock' });
     const doc = makeDoc('<html><body><h1>Product</h1></body></html>');
 
     // Act

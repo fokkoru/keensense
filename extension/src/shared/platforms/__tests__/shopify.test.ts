@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import SAMPLE_HTML from './fixtures/example-sample-m-black-m10.html?raw';
 import { shopifyPlatform } from '../shopify';
 
+const PAGE = new URL('https://shop.example.com/products/boot');
+
 function makeDoc(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
 }
@@ -16,7 +18,8 @@ describe('shopifyPlatform.extractVariantPrice — top-level variants shape', () 
       doc,
       SAMPLE_HTML,
       '47073686520113',
-      undefined
+      undefined,
+      PAGE
     );
 
     // Assert
@@ -34,7 +37,8 @@ describe('shopifyPlatform.extractVariantPrice — top-level variants shape', () 
       doc,
       SAMPLE_HTML,
       '47073686290737',
-      undefined
+      undefined,
+      PAGE
     );
 
     // Assert
@@ -57,7 +61,7 @@ var meta = {"product":{"id":1,"variants":[{"id":"123","price":1000,"name":"Foo",
     const doc = makeDoc(html);
 
     // Act
-    const result = shopifyPlatform.extractVariantPrice!(doc, html, '123', undefined);
+    const result = shopifyPlatform.extractVariantPrice!(doc, html, '123', undefined, PAGE);
 
     // Assert — undefined means "the page didn't say"; orchestrator must fall back
     expect(result).not.toBeNull();

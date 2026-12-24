@@ -1,3 +1,4 @@
+import { MSG } from './messages';
 import type {
   CatalogSnapshot,
   TrackedProduct,
@@ -10,6 +11,7 @@ import type {
   StoreProfile,
   StoreAnalysisPending,
   LlmSettings,
+  LlmTokenUsage,
   ExtensionSettings,
   ActiveCheckEntry,
   ProductList,
@@ -33,7 +35,7 @@ const CATALOG_STORAGE_KEYS: (keyof StorageData)[] = [
   'settings',
   'recipes',
   'pendingTabChecks',
-  'llmSpendCents',
+  'llmTokenUsage',
 ];
 
 async function setWithGuard(items: Record<string, unknown>): Promise<void> {
@@ -52,6 +54,14 @@ async function removeWithGuard(keys: string | string[]): Promise<void> {
       await pruneStorage();
     }
   );
+}
+
+/** Keeps the schema version: products saved from now on have the current one. */
+export async function clearAllData(): Promise<void> {
+  return withStorageLock(async () => {
+    const keys = Object.keys(await chrome.storage.local.get(null));
+    await removeWithGuard(keys.filter((key) => key !== 'schemaVersion'));
+  });
 }
 
 export async function getProducts(): Promise<TrackedProduct[]> {
@@ -183,7 +193,7 @@ export function checkLogKey(productId: string): string {
 
 export async function beginCheckLog(entry: ActiveCheckEntry): Promise<void> {
   return withStorageLock(async () => {
-    const data = await chrome.storage.local.get('activeChecks');
+    const data = await chrome.storage.local.get<StorageData>('activeChecks');
     const active: Record<string, ActiveCheckEntry> = data.activeChecks ?? {};
     active[entry.productId] = entry;
     await setWithGuard({ activeChecks: active });
@@ -225,8 +235,8 @@ export async function finalizeCheckLog(
   return withStorageLock(async () => {
     const key = checkLogKey(productId);
     const [logData, activeData] = await Promise.all([
-      chrome.storage.local.get(key),
-      chrome.storage.local.get('activeChecks'),
+      chrome.storage.local.get<Record<string, CheckLogEntry[]>>(key),
+      chrome.storage.local.get<StorageData>('activeChecks'),
     ]);
 
     const logs: CheckLogEntry[] = logData[key] ?? [];
@@ -250,7 +260,7 @@ export async function finalizeCheckLog(
  */
 export async function clearActiveCheck(productId: string): Promise<void> {
   return withStorageLock(async () => {
-    const data = await chrome.storage.local.get('activeChecks');
+    const data = await chrome.storage.local.get<StorageData>('activeChecks');
     const active: Record<string, ActiveCheckEntry> = data.activeChecks ?? {};
     if (!(productId in active)) return;
     delete active[productId];
@@ -260,14 +270,14 @@ export async function clearActiveCheck(productId: string): Promise<void> {
 
 export async function recoverStaleActiveChecks(): Promise<void> {
   return withStorageLock(async () => {
-    const data = await chrome.storage.local.get('activeChecks');
+    const data = await chrome.storage.local.get<StorageData>('activeChecks');
     const active: Record<string, ActiveCheckEntry> = data.activeChecks ?? {};
     if (Object.keys(active).length === 0) return;
 
     const writes: Record<string, unknown> = {};
     for (const [productId, entry] of Object.entries(active)) {
       const key = checkLogKey(productId);
-      const logData = await chrome.storage.local.get(key);
+      const logData = await chrome.storage.local.get<Record<string, CheckLogEntry[]>>(key);
       const logs: CheckLogEntry[] = logData[key] ?? [];
       logs.push({
         id: entry.id,
@@ -295,7 +305,7 @@ export async function recoverStaleActiveChecks(): Promise<void> {
 
 export async function getCheckLogsForProduct(productId: string): Promise<CheckLogEntry[]> {
   const key = checkLogKey(productId);
-  const data = await chrome.storage.local.get(key);
+  const data = await chrome.storage.local.get<Record<string, CheckLogEntry[]>>(key);
   return data[key] ?? [];
 }
 
@@ -303,7 +313,7 @@ export async function getAllCheckLogs(
   productIds: string[]
 ): Promise<Record<string, CheckLogEntry[]>> {
   const keys = productIds.map(checkLogKey);
-  const data = await chrome.storage.local.get(keys);
+  const data = await chrome.storage.local.get<Record<string, CheckLogEntry[]>>(keys);
   const result: Record<string, CheckLogEntry[]> = {};
   for (const pid of productIds) {
     result[pid] = data[checkLogKey(pid)] ?? [];
@@ -312,7 +322,7 @@ export async function getAllCheckLogs(
 }
 
 export async function getPendingTabChecks(): Promise<PendingTabCheck[]> {
-  const data = await chrome.storage.local.get('pendingTabChecks');
+  const data = await chrome.storage.local.get<StorageData>('pendingTabChecks');
   return data.pendingTabChecks ?? [];
 }
 
@@ -399,7 +409,7 @@ export async function resetSettings(): Promise<void> {
 // --- Recipes ---
 
 export async function getRecipes(): Promise<Record<string, ExtractionRecipe>> {
-  const data = await chrome.storage.local.get('recipes');
+  const data = await chrome.storage.local.get<StorageData>('recipes');
   return data.recipes ?? {};
 }
 
@@ -427,12 +437,12 @@ export async function removeRecipe(productId: string): Promise<void> {
 // --- Enrichment ---
 
 export async function getAllEnrichment(): Promise<Record<string, ProductEnrichment>> {
-  const data = await chrome.storage.local.get('enrichment');
+  const data = await chrome.storage.local.get<StorageData>('enrichment');
   return data.enrichment ?? {};
 }
 
 export async function getEnrichment(productId: string): Promise<ProductEnrichment | null> {
-  const data = await chrome.storage.local.get('enrichment');
+  const data = await chrome.storage.local.get<StorageData>('enrichment');
   const all = data.enrichment ?? {};
   return all[productId] ?? null;
 }
@@ -442,7 +452,7 @@ export async function saveEnrichment(
   enrichment: ProductEnrichment
 ): Promise<void> {
   return withStorageLock(async () => {
-    const data = await chrome.storage.local.get('enrichment');
+    const data = await chrome.storage.local.get<StorageData>('enrichment');
     const all = data.enrichment ?? {};
     all[productId] = enrichment;
     await setWithGuard({ enrichment: all });
@@ -455,50 +465,50 @@ export const DEFAULT_LLM_SETTINGS: LlmSettings = {
   llmEnabled: false,
   provider: 'openai',
   apiKey: '',
-  model: 'gpt-4.1-nano',
+  model: '',
   chromeAiEnabled: true,
 };
 
+/** The functions below also run in Chrome's offscreen document, which has no `chrome.storage`. */
+const isOffscreen = () => !chrome.storage;
+
 export async function getLlmSettings(): Promise<LlmSettings> {
-  const data = await chrome.storage.local.get('llmSettings');
+  if (isOffscreen()) {
+    return chrome.runtime.sendMessage({ type: MSG.LLM_STORAGE, call: 'getLlmSettings' });
+  }
+  const data = await chrome.storage.local.get<StorageData>('llmSettings');
   return { ...DEFAULT_LLM_SETTINGS, ...data.llmSettings };
 }
 
-export async function saveLlmSettings(settings: LlmSettings): Promise<void> {
+export async function updateLlmSettings(updates: Partial<LlmSettings>): Promise<void> {
   return withStorageLock(async () => {
-    await setWithGuard({ llmSettings: settings });
+    await setWithGuard({ llmSettings: { ...(await getLlmSettings()), ...updates } });
   });
 }
 
-// --- LLM Spend (per-month accumulator) ---
-
-interface LlmSpendRecord {
-  month: string;
-  cents: number;
-}
+// --- LLM token usage (per-month counter) ---
 
 function llmMonthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export async function getLlmSpend(now: Date = new Date()): Promise<number> {
-  const data = await chrome.storage.local.get('llmSpendCents');
-  const record = data.llmSpendCents as LlmSpendRecord | undefined;
-  if (!record || record.month !== llmMonthKey(now)) return 0;
-  return record.cents;
+export async function getLlmTokensUsed(now: Date = new Date()): Promise<number> {
+  if (isOffscreen()) {
+    return chrome.runtime.sendMessage({ type: MSG.LLM_STORAGE, call: 'getLlmTokensUsed' });
+  }
+  const data = await chrome.storage.local.get('llmTokenUsage');
+  const usage = data.llmTokenUsage as LlmTokenUsage | undefined;
+  return usage?.month === llmMonthKey(now) ? usage.tokens : 0;
 }
 
-export async function recordLlmSpend(deltaCents: number, now: Date = new Date()): Promise<void> {
-  if (deltaCents <= 0) return;
+export async function recordLlmTokens(tokens: number, now: Date = new Date()): Promise<void> {
+  if (tokens <= 0) return;
+  if (isOffscreen()) {
+    return chrome.runtime.sendMessage({ type: MSG.LLM_STORAGE, call: 'recordLlmTokens', tokens });
+  }
   return withStorageLock(async () => {
-    const data = await chrome.storage.local.get('llmSpendCents');
-    const existing = data.llmSpendCents as LlmSpendRecord | undefined;
-    const key = llmMonthKey(now);
-    const next: LlmSpendRecord =
-      existing && existing.month === key
-        ? { month: key, cents: existing.cents + deltaCents }
-        : { month: key, cents: deltaCents };
-    await setWithGuard({ llmSpendCents: next });
+    const used = await getLlmTokensUsed(now);
+    await setWithGuard({ llmTokenUsage: { month: llmMonthKey(now), tokens: used + tokens } });
   });
 }
 
@@ -526,7 +536,7 @@ export async function getCatalogSnapshot(): Promise<CatalogSnapshot> {
     settings: { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) },
     recipes: data.recipes ?? {},
     pendingTabChecks: data.pendingTabChecks ?? [],
-    llmSpendCents: data.llmSpendCents ?? null,
+    llmTokenUsage: data.llmTokenUsage ?? null,
   };
 }
 
@@ -540,7 +550,7 @@ export function isCatalogStorageChange(
 // --- Product Meta ---
 
 export async function getAllProductMeta(): Promise<Record<string, ProductMeta>> {
-  const data = await chrome.storage.local.get('productMeta');
+  const data = await chrome.storage.local.get<StorageData>('productMeta');
   return data.productMeta ?? {};
 }
 
@@ -560,7 +570,7 @@ export async function saveProductMeta(productId: string, meta: ProductMeta): Pro
 // --- Store Profiles ---
 
 export async function getStoreProfiles(): Promise<Record<string, StoreProfile>> {
-  const data = await chrome.storage.local.get('storeProfiles');
+  const data = await chrome.storage.local.get<StorageData>('storeProfiles');
   return data.storeProfiles ?? {};
 }
 
@@ -580,7 +590,7 @@ export async function saveStoreProfile(domain: string, profile: StoreProfile): P
 // --- Store Analysis Pending ---
 
 export async function getStoreAnalysisPending(): Promise<Record<string, StoreAnalysisPending>> {
-  const data = await chrome.storage.local.get('storeAnalysisPending');
+  const data = await chrome.storage.local.get<StorageData>('storeAnalysisPending');
   return data.storeAnalysisPending ?? {};
 }
 

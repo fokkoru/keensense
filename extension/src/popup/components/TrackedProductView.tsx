@@ -313,6 +313,19 @@ export function TrackedProductView({
           </button>
         )}
 
+        {product.priceMissingReason === 'unresolved' && currentPrice !== null && !isError && (
+          <button type="button" class="error-msg error-msg--degraded" onClick={onRepickElement}>
+            The page gave no price for this option, so the price above is old. If the page shows
+            one, pick it again.
+          </button>
+        )}
+
+        {product.priceMissingReason === 'not_listed' && currentPrice !== null && !isError && (
+          <div class="error-msg error-msg--degraded">
+            The page no longer lists this option, so the price above is old.
+          </div>
+        )}
+
         {isPermissionBlocked(product) && (
           <button class="error-msg error-msg--permission" onClick={() => onGrantPermission(url)}>
             Grant access to keep checking prices

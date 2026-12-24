@@ -386,6 +386,10 @@
   color: var(--text-dim);
   pointer-events: none;
 }
+.settings-input.text {
+  font-family: var(--font-mono);
+  width: 260px;
+}
 .settings-input.password {
   font-family: var(--font-mono);
   letter-spacing: 0.08em;
@@ -522,6 +526,7 @@
   .setting-control {
     justify-self: start;
   }
+  .settings-input.text,
   .settings-input.password {
     width: 100%;
   }

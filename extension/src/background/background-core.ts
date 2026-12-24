@@ -3,8 +3,8 @@ import type { Message, DetectOnCurrentTabResponse } from '../shared/messages';
 import { hasNotifications, hasNotificationButtons } from '../shared/browser-capabilities';
 import { getProducts, recoverStaleActiveChecks, getSettings } from '../shared/storage';
 import { extractDomain } from '../shared/price';
-import { runMigrations, CURRENT_SCHEMA_VERSION } from './migrations';
-import { runStorageMigrations } from './storage-migrations';
+import { migrateStorage } from './migrations';
+import type { ExtensionSettings } from '../shared/types';
 import type { PlatformAdapter } from './platform';
 import { recoverPendingStoreAnalysis, runStoreAnalysis } from './store-analysis';
 import { handleElementSelected, handleTrackAvailability } from './product-handlers';
@@ -24,20 +24,11 @@ const probeResolvers = new Map<number, (response: DetectOnCurrentTabResponse) =>
 const PROBE_TIMEOUT_MS = 3000;
 
 export function registerBackground(adapter: PlatformAdapter) {
+  // Whatever reads products to write them back waits for this: an old copy would undo the migration.
+  const migrated = migrateStorage();
+  migrated.catch((e) => log.error('saved data not migrated', { error: String(e) }));
+
   chrome.runtime.onInstalled.addListener(async () => {
-    const raw = await chrome.storage.local.get(['products', 'schemaVersion']);
-    const products = raw.products ?? [];
-    const version = raw.schemaVersion ?? 0;
-
-    const { products: migratedProducts, changed } = runMigrations(products, version);
-    if (changed) {
-      await chrome.storage.local.set({ products: migratedProducts });
-    }
-
-    await runStorageMigrations(version);
-
-    await chrome.storage.local.set({ schemaVersion: CURRENT_SCHEMA_VERSION });
-
     const settings = await getSettings();
     chrome.alarms.create(ALARM_NAME, {
       delayInMinutes: 1,
@@ -67,14 +58,14 @@ export function registerBackground(adapter: PlatformAdapter) {
       recoverPendingStoreAnalysis(adapter).catch((e) =>
         log.debug('store analysis recovery error', { error: String(e) })
       );
-      checkAllPrices(adapter);
+      migrated.then(() => checkAllPrices(adapter)).catch(() => {});
     }
   });
 
   chrome.storage.onChanged.addListener(async (changes, area) => {
     if (area === 'local' && changes.settings?.newValue) {
-      const oldVal = changes.settings.oldValue;
-      const newVal = changes.settings.newValue;
+      const oldVal = changes.settings.oldValue as ExtensionSettings | undefined;
+      const newVal = changes.settings.newValue as ExtensionSettings;
       if (!oldVal || oldVal.checkIntervalMin !== newVal.checkIntervalMin) {
         chrome.alarms.create(ALARM_NAME, {
           delayInMinutes: newVal.checkIntervalMin,
@@ -89,9 +80,9 @@ export function registerBackground(adapter: PlatformAdapter) {
   // (in-app prompt OR chrome://extensions Site-access toggle).
   if (chrome.permissions?.onAdded?.addListener) {
     chrome.permissions.onAdded.addListener(() => {
-      resumePermittedProducts(adapter).catch((e) =>
-        log.debug('permission resume error', { error: String(e) })
-      );
+      migrated
+        .then(() => resumePermittedProducts(adapter))
+        .catch((e) => log.debug('permission resume error', { error: String(e) }));
     });
   }
 
@@ -150,24 +141,23 @@ export function registerBackground(adapter: PlatformAdapter) {
       }
 
       case MSG.ELEMENT_SELECTED: {
-        void (async () => {
-          const response = await handleElementSelected(msg, adapter);
-          sendResponse(response);
-        })();
+        migrated
+          .then(() => handleElementSelected(msg, adapter))
+          .then(sendResponse, () => sendResponse());
         return true;
       }
 
       case MSG.TRACK_AVAILABILITY: {
-        void (async () => {
-          const response = await handleTrackAvailability(msg, adapter);
-          sendResponse(response);
-        })();
+        migrated
+          .then(() => handleTrackAvailability(msg, adapter))
+          .then(sendResponse, () => sendResponse());
         return true;
       }
 
       case MSG.FORCE_CHECK: {
         void (async () => {
           try {
+            await migrated;
             await checkAllPrices(adapter, 'manual_all');
             sendResponse({ ok: true });
           } catch {
@@ -180,6 +170,7 @@ export function registerBackground(adapter: PlatformAdapter) {
       case MSG.FORCE_CHECK_ONE: {
         void (async () => {
           try {
+            await migrated;
             await checkOnePrice(msg.productId, adapter);
             sendResponse({ ok: true });
           } catch {
@@ -261,6 +252,7 @@ export function registerBackground(adapter: PlatformAdapter) {
       case MSG.RESUME_PERMITTED: {
         void (async () => {
           try {
+            await migrated;
             await resumePermittedProducts(adapter);
             sendResponse({ ok: true });
           } catch {
@@ -286,6 +278,7 @@ export function registerBackground(adapter: PlatformAdapter) {
       case MSG.ENRICH_PRODUCT:
       case MSG.ANALYZE_STORE:
       case MSG.ANALYZE_STORE_RESULT:
+      case MSG.LLM_STORAGE:
         return false;
 
       default:

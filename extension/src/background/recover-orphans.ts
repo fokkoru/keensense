@@ -1,4 +1,4 @@
-import type { ActiveCheckEntry, PendingTabCheck } from '../shared/types';
+import type { ActiveCheckEntry, PendingTabCheck, StorageData } from '../shared/types';
 import { withStorageLock } from '../shared/storage-lock';
 
 const STALE_ACTIVE_CHECK_MS = 5 * 60 * 1000;
@@ -18,7 +18,7 @@ export async function recoverOrphans(now: number = Date.now()): Promise<Recovery
   };
 
   await withStorageLock(async () => {
-    const data = await chrome.storage.local.get(['activeChecks', 'pendingTabChecks']);
+    const data = await chrome.storage.local.get<StorageData>(['activeChecks', 'pendingTabChecks']);
     const active: Record<string, ActiveCheckEntry> = data.activeChecks ?? {};
     const pending: PendingTabCheck[] = data.pendingTabChecks ?? [];
 

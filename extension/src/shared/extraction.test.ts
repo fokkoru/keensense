@@ -568,7 +568,7 @@ describe('variant-aware extraction (ProductGroup.hasVariant)', () => {
     expect(result?.listPrice).toBe('139.95');
   });
 
-  it('matches by exact variantAttributes (full match → high confidence)', () => {
+  it('matches by exact variantAttributes', () => {
     const doc = makeMecLikeDoc();
     const { result } = extractWithLog(doc, {
       pageUrl: 'https://example.test/jacket',
@@ -576,8 +576,6 @@ describe('variant-aware extraction (ProductGroup.hasVariant)', () => {
     });
     expect(result?.price).toBe('104.96');
     expect(result?.variantMatch?.source).toBe('input_attributes');
-    expect(result?.variantMatch?.confidence).toBe('high');
-    expect(result?.variantMatch?.selectedVariantComplete).toBe(true);
     expect(result?.variantAttributes).toEqual({ color: 'Deep Navy/Arctic Moss', size: 'Medium' });
   });
 
@@ -771,7 +769,7 @@ describe('variant-aware extraction (ProductGroup.hasVariant)', () => {
     expect(result?.title).toBe('AQUANATOR Rain Jacket');
   });
 
-  it('uses variant.name when matcher resolves all axes (high+complete)', () => {
+  it('uses variant.name when the matcher resolves all axes', () => {
     const doc = makeDoc(
       `<html><head><script type="application/ld+json">${JSON.stringify({
         '@type': 'ProductGroup',
@@ -824,7 +822,6 @@ describe('variant-aware extraction (ProductGroup.hasVariant)', () => {
     });
 
     expect(result?.price).toBe('185');
-    expect(result?.variantMatch?.selectedVariantComplete).toBe(true);
     expect(result?.title).toBe('Black 9.5');
   });
 
@@ -1143,8 +1140,7 @@ describe('extractStructuredAvailability', () => {
     expect(extractStructuredAvailability(doc)).toBe('unknown');
   });
 
-  it('does NOT roll up hasVariant offers (top-level unknown, variants OutOfStock → unknown)', () => {
-    // Arrange — ProductGroup with no top-level availability + OOS variants (Dawn-shaped)
+  it('is out of stock when every hasVariant offer is', () => {
     const doc = makeDoc(`
       <html><head>
         <script type="application/ld+json">
@@ -1157,8 +1153,7 @@ describe('extractStructuredAvailability', () => {
       </head><body></body></html>
     `);
 
-    // Act / Assert — per-variant availability is the variant signal's job, not this reader's
-    expect(extractStructuredAvailability(doc)).toBe('unknown');
+    expect(extractStructuredAvailability(doc)).toBe('out_of_stock');
   });
 });
 
@@ -1255,5 +1250,94 @@ describe('normalizeAvailability', () => {
 
   it('returns unknown for unrecognized value', () => {
     expect(normalizeAvailability('SomethingElse')).toBe('unknown');
+  });
+});
+
+describe('microdata of a product with a short name', () => {
+  const read = (title: string) =>
+    extractWithLog(
+      makeDoc(`<html><head><title>${title}</title></head><body>
+        <div itemscope itemtype="https://schema.org/Product">
+          <span itemprop="name">Jacket</span>
+          <span itemprop="price" content="120">$120</span>
+        </div></body></html>`)
+    ).result?.price;
+
+  it.each(['Jacket', 'Jacket | Shop', 'Shop – Jacket', 'Jacket - Shop'])(
+    'reads it: %s',
+    (title) => {
+      expect(read(title)).toBe('120');
+    }
+  );
+
+  it.each(['Winter Jacket | Shop', 'Jackets | Shop', 'Jacket-Trousers'])(
+    'leaves out what may be another product: %s',
+    (title) => {
+      expect(read(title)).toBeUndefined();
+    }
+  );
+});
+
+describe('JSON-LD that contradicts Open Graph', () => {
+  const read = (product: object, ogStock: string, ctx?: { variantId: string }) =>
+    extractWithLog(
+      makeDoc(`<html><head><meta property="product:availability" content="${ogStock}">
+        <script type="application/ld+json">${JSON.stringify({ '@type': 'Product', name: 'Blender', ...product })}</script>
+        </head><body></body></html>`),
+      ctx
+    ).availability;
+  const offer = (stock: string, url = 'https://shop.example.com/a') => ({
+    '@type': 'Offer',
+    price: 99,
+    url,
+    availability: `https://schema.org/${stock}`,
+  });
+
+  it('is sold out when Open Graph says so of a product with one offer', () => {
+    expect(read({ offers: offer('InStock') }, 'out of stock')).toBe('out_of_stock');
+  });
+
+  it('keeps the stock of a tracked variant: Open Graph describes the default one', () => {
+    expect(read({ offers: offer('InStock') }, 'out of stock', { variantId: '7' })).toBe('in_stock');
+  });
+
+  it('is sold out when only the JSON-LD says so', () => {
+    expect(read({ offers: offer('OutOfStock') }, 'in stock')).toBe('out_of_stock');
+  });
+
+  it('keeps the stock of variants: Open Graph describes one of them', () => {
+    const offers = [offer('OutOfStock'), offer('InStock', 'https://shop.example.com/b')];
+    expect(read({ offers }, 'out of stock')).toBe('in_stock');
+    const range = { '@type': 'AggregateOffer', lowPrice: 5, availability: 'InStock' };
+    expect(read({ offers: range }, 'out of stock')).toBe('in_stock');
+  });
+});
+
+describe('a size the page writes in another way', () => {
+  const read = (size: string, listed: string[]) => {
+    const hasVariant = listed.map((label, i) => ({
+      '@type': 'Product',
+      size: label,
+      offers: { price: 10 + i, availability: i === 0 ? 'InStock' : 'OutOfStock' },
+    }));
+    const data = { '@type': 'ProductGroup', name: 'Jacket', hasVariant };
+    const { result, availability, trackedVariant } = extractWithLog(
+      makeDoc(`<script type="application/ld+json">${JSON.stringify(data)}</script>`),
+      { variantAttributes: { Size: size } }
+    );
+    return [result?.price, availability, trackedVariant];
+  };
+
+  it('finds it', () => {
+    expect(read('Medium', ['S', 'M'])).toEqual(['11', 'out_of_stock', 'listed']);
+    expect(read('EU 42', ['42', '43'])).toEqual(['10', 'in_stock', 'listed']);
+  });
+
+  it('prefers the same spelling', () => {
+    expect(read('42', ['EU 42', '42'])).toEqual(['11', 'out_of_stock', 'listed']);
+  });
+
+  it('does not choose between two', () => {
+    expect(read('M', ['Medium', 'Size M'])).toEqual([undefined, 'unknown', 'not_listed']);
   });
 });

@@ -597,10 +597,22 @@ describe('isLlmActive', () => {
         llmEnabled: true,
         apiKey: 'sk-test',
         provider: 'openai',
-        model: 'gpt-4',
+        model: 'some-model',
         chromeAiEnabled: false,
       })
     ).toBe(true);
+  });
+
+  it('returns false without a model', () => {
+    expect(
+      isLlmActive({
+        llmEnabled: true,
+        apiKey: 'sk-test',
+        provider: 'openai',
+        model: '',
+        chromeAiEnabled: false,
+      })
+    ).toBe(false);
   });
 
   it('returns false when enabled without API key', () => {
@@ -609,7 +621,7 @@ describe('isLlmActive', () => {
         llmEnabled: true,
         apiKey: '',
         provider: 'openai',
-        model: 'gpt-4',
+        model: 'some-model',
         chromeAiEnabled: false,
       })
     ).toBe(false);
@@ -621,7 +633,7 @@ describe('isLlmActive', () => {
         llmEnabled: false,
         apiKey: 'sk-test',
         provider: 'openai',
-        model: 'gpt-4',
+        model: 'some-model',
         chromeAiEnabled: false,
       })
     ).toBe(false);

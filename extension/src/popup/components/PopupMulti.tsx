@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { DetectedProduct } from '../../shared/messages';
-import { formatPrice, parsePrice } from '../../shared/price';
+import { formatPrice, observedAmount, parseMoney } from '../../shared/price';
 import { CrosshairIcon, SparkleIcon, StarIcon } from './shared/icons';
 
 export type MultiSort = 'name' | 'price-asc' | 'price-desc';
@@ -25,8 +25,8 @@ export function sortCandidates(list: DetectedProduct[], sort: MultiSort): Detect
     copy.sort((a, b) => (a.observation.title ?? '').localeCompare(b.observation.title ?? ''));
   } else {
     copy.sort((a, b) => {
-      const pa = parsePrice(a.observation.price.text ?? '') ?? Number.POSITIVE_INFINITY;
-      const pb = parsePrice(b.observation.price.text ?? '') ?? Number.POSITIVE_INFINITY;
+      const pa = observedAmount(a.observation) ?? Number.POSITIVE_INFINITY;
+      const pb = observedAmount(b.observation) ?? Number.POSITIVE_INFINITY;
       return sort === 'price-asc' ? pa - pb : pb - pa;
     });
   }
@@ -67,9 +67,11 @@ export function PopupMulti({ candidates, onSelect, onSkip }: PopupMultiProps) {
           {sorted.map((c, i) => {
             const obs = c.observation;
             const priceText = obs.price.text ?? '';
-            const parsed = parsePrice(priceText);
+            const parsed = observedAmount(obs);
             const listPriceText = obs.detectedSignals?.discount?.listPrice ?? null;
-            const list = listPriceText ? parsePrice(listPriceText) : null;
+            const list = listPriceText
+              ? parseMoney(listPriceText, { isoCurrency: obs.price.currency }).amount
+              : null;
             const priceLabel =
               parsed !== null && obs.price.currency
                 ? formatPrice(parsed, obs.price.currency)
