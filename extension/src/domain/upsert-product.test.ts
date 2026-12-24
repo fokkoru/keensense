@@ -4,6 +4,7 @@ import {
   deriveEffectiveStock,
   buildVariantKey,
   findTracked,
+  isPriceOutdated,
   joinPast,
 } from './upsert-product';
 import { testProduct } from '../test-product';
@@ -470,6 +471,20 @@ describe('findTracked — a shop that names the page in the query', () => {
   it('knows the product when the page title was saved', () => {
     const product = tracked({ title: 'Oak table | Shop' });
     expect(findTracked(onPage('product=1&color=red', 'Oak table'), [product])).toBe(product);
+  });
+});
+
+describe('isPriceOutdated', () => {
+  const page = makeObservation(); // 50.00 USD in the JSON-LD
+
+  it.each<[string, Partial<TrackedProduct>, boolean]>([
+    ['another price is saved', {}, true],
+    ['the same price is saved', { currentPrice: 50 }, false],
+    ['the saved price was read in another way', { extractionMethod: 'dom_selector' }, false],
+    ['the saved price is in another currency', { currency: 'EUR' }, false],
+    ['the user paused the checks', { pausedReason: 'user' }, false],
+  ])('when %s', (_case, saved, expected) => {
+    expect(isPriceOutdated(testProduct(saved), page)).toBe(expected);
   });
 });
 

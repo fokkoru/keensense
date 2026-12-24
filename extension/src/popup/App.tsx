@@ -6,7 +6,7 @@ import { setPausedByUser } from '../shared/storage';
 import { applyTheme } from '../shared/theme-mode';
 import { useCatalogSnapshot } from '../shared/use-catalog-snapshot';
 import { isCheaperNow } from '../domain/predicates';
-import { findTracked } from '../domain/upsert-product';
+import { findTracked, isPriceOutdated } from '../domain/upsert-product';
 import {
   EditIcon,
   MoreIcon,
@@ -21,6 +21,7 @@ import { Menu } from '../ui/Menu';
 import type { MenuItem } from '../ui/Menu';
 import {
   checkAll,
+  checkNow,
   dashboardUrl,
   pause,
   productHash,
@@ -65,6 +66,15 @@ export function App() {
       .query({ active: true, currentWindow: true })
       .then(([tab]) => setPageUrl(tab?.url ?? ''));
   }, []);
+
+  const isLoaded = snapshot !== null;
+  useEffect(() => {
+    const observation = probe?.products[0]?.observation;
+    const product = observation && snapshot && findTracked(observation, snapshot.products);
+    if (!product || product.id in snapshot.activeChecks) return;
+    if (isPriceOutdated(product, observation)) checkNow(product.id);
+    // Once for each reading of the page: a check that keeps the saved price must not start another.
+  }, [probe, isLoaded]);
 
   const theme = snapshot?.settings.theme;
   useEffect(() => applyTheme(theme), [theme]);

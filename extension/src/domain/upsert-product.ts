@@ -4,7 +4,7 @@ import { classifyText } from '../shared/availability';
 import { isNameTitleMatch } from '../shared/extraction';
 import { observedAmount, extractCurrency, isOtherCurrency, normalizeUrl } from '../shared/price';
 import { detectCountryFromUrl } from '../shared/country-detector';
-import { isAvailable } from './predicates';
+import { isAvailable, isCheckable } from './predicates';
 import { MAX_PRICE_HISTORY, MAX_STOCK_HISTORY } from './constants';
 
 export type UpsertMode = 'priced' | 'availability';
@@ -84,6 +84,24 @@ export function findTracked(
 export function findSame(wanted: Identity, products: TrackedProduct[]): TrackedProduct | undefined {
   const same = products.filter((product) => isSame(product, wanted));
   return same.find((product) => !product.variantId === !wanted.variantId) ?? same[0];
+}
+
+/**
+ * Whether a check would now save another price. Only prices read in the same way are compared: one
+ * that the user picked may differ from the page's data at every visit.
+ */
+export function isPriceOutdated(
+  product: TrackedProduct,
+  { price }: Pick<ProductObservation, 'price'>
+): boolean {
+  const amount = observedAmount({ price });
+  return (
+    isCheckable(product) &&
+    amount !== null &&
+    amount !== product.currentPrice &&
+    price.method === product.extractionMethod &&
+    !isOtherCurrency(product.currency, price.currency)
+  );
 }
 
 /** `current` with the history and the starting price of the same product when it was tracked before. */

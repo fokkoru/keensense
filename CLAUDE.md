@@ -56,7 +56,7 @@ Static assets (`static/`) are copied into `dist/{chrome,firefox,edge,safari}/` b
 
 **Offscreen Document** (`src/offscreen/offscreen.ts`) — Fetches product HTML and parses it with DOMParser. Runs all extraction methods with logging, falls back to CSS selector. Used for background price re-checks since service workers can't use DOMParser. Of the extension APIs Chrome gives it only `chrome.runtime`: the LLM functions of `shared/storage.ts` that run there send an `LLM_STORAGE` message to the service worker. Both `offscreen.ts` and `background-document.ts` are thin wrappers that delegate to `shared/extraction-pipeline.ts`.
 
-**Popup** (`src/popup/`) — Preact UI (360px) about the page that is open: the tracked product with its price, history, target and lists (`TrackedView`), a found price to track (`DetectedView`), or the products that are cheaper now (`IdleView`). It links to the dashboard.
+**Popup** (`src/popup/`) — Preact UI (360px) about the page that is open: the tracked product with its price, history, target and lists (`TrackedView`), a found price to track (`DetectedView`), or the products that are cheaper now (`IdleView`). When the page states another price than the saved one, the popup starts a check. It links to the dashboard.
 
 **Dashboard** (`src/dashboard/`) — Full-page Preact UI with four tabs: Products (with the user's lists, filters, sorting and a product pane), Stores, Checks (`#logs`) and Settings. The hash holds the whole view, e.g. `#products?list=…&id=…`; `tabs.ts` reads and builds it. `chrome.runtime.openOptionsPage()` opens the dashboard at `#settings`.
 
