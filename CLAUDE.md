@@ -52,13 +52,15 @@ Static assets (`static/`) are copied into `dist/{chrome,firefox,edge,safari}/` b
 
 **Event Page Background** (`src/background/background-document.ts`) — Shared background entry for Firefox and Safari. Both use a non-persistent event page with direct DOMParser access. Delegates extraction to the shared pipeline (no offscreen document needed).
 
-**Content Script** (`src/content/content.ts`) — Injected into the active tab on demand. First attempts structured price extraction (JSON-LD → Open Graph → Microdata). If a price is auto-detected, shows a confirmation banner. Otherwise, enters a visual element picker mode where the user clicks on the price element.
+**Content Script** (`src/content/content.ts`) — Injected into the active tab when the user chooses to pick the price. `element-picker.ts` shows what KeenSense reads from the element under the pointer and saves the clicked one. The arrow keys and Enter do the same without a pointer. When the page has no price but says that the product is unavailable, `stock-offer.ts` offers to track the stock first. `panel.ts` draws the messages; a new run of the script closes the panel of an earlier one. The popup detects the price by itself, with `detect-probe.ts`.
 
 **Offscreen Document** (`src/offscreen/offscreen.ts`) — Fetches product HTML and parses it with DOMParser. Runs all extraction methods with logging, falls back to CSS selector. Used for background price re-checks since service workers can't use DOMParser. Of the extension APIs Chrome gives it only `chrome.runtime`: the LLM functions of `shared/storage.ts` that run there send an `LLM_STORAGE` message to the service worker. Both `offscreen.ts` and `background-document.ts` are thin wrappers that delegate to `shared/extraction-pipeline.ts`.
 
-**Popup** (`src/popup/`) — Preact UI (360px) showing tracked products with price changes, refresh controls, and a "Track Price on This Page" button. Links to the dashboard for full management.
+**Popup** (`src/popup/`) — Preact UI (360px) about the page that is open: the tracked product with its price, history, target and lists (`TrackedView`), a found price to track (`DetectedView`), or the products that are cheaper now (`IdleView`). It links to the dashboard.
 
-**Dashboard** (`src/dashboard/`) — Full-page Preact UI with five tabs: Products (full product management with search/filter), Lists, Stores (store profile cards with intelligence data, detail drill-down), Logs (extraction check logs), Settings. Hash-based routing (`#products`, `#stores`, `#logs`, `#settings`). The `DiagnosticsApp` and `Options` components are embedded via `embedded` prop. `chrome.runtime.openOptionsPage()` opens the dashboard at `#settings`.
+**Dashboard** (`src/dashboard/`) — Full-page Preact UI with four tabs: Products (with the user's lists, filters, sorting and a product pane), Stores, Checks (`#logs`) and Settings. The hash holds the whole view, e.g. `#products?list=…&id=…`; `tabs.ts` reads and builds it. `chrome.runtime.openOptionsPage()` opens the dashboard at `#settings`.
+
+**Shared UI** (`src/ui/`) — Components and texts that the popup and the dashboard both use: the price label, the price chart, menus, the target field, the list picker. `product-issue.ts` alone decides what is said about a product whose price may be out of date, and which button fixes it. `undo.ts` keeps what the user deleted in `chrome.storage.session`, so the popup and the dashboard offer the same undo, also after the popup was closed.
 
 ### Domain Layer
 
@@ -112,7 +114,9 @@ Tab budget per run: conservative (3/1), balanced (5/2), aggressive (8/4) for reg
 
 All writes to `chrome.storage.local` go through `shared/storage.ts` wrappers, which apply `withStorageLock` + `withQuotaGuard`. Internal cross-writer calls (e.g. `removeProduct` deleting recipes and check logs) call private `*Unlocked` helpers inside one lock acquisition — never the public locked entries — because `navigator.locks` is non-reentrant.
 
-The only sanctioned bypasses are: `popup/components/TrackedProductView.tsx` (writing the UI preference `keensense:popup:spark-range`), `shared/storage-prune.ts` (prune runs inside `withQuotaGuard`, must do bare writes), and `background/migrations.ts` (one write of the data with its version and then the removal of old keys, without the quota guard, which deletes price history). Content-script reads of `storeProfiles` are allowed; writes must call `saveStoreProfile`.
+A check takes seconds, and the user may pause, change or delete the product meanwhile. Save its result with `changeProduct()`, which hands you the stored product inside the lock; never write back fields of the copy read before the check. `changeStoreProfile()` does the same for a store.
+
+The only sanctioned bypasses are: `shared/storage-prune.ts` (prune runs inside `withQuotaGuard`, must do bare writes), and `background/migrations.ts` (one write of the data with its version and then the removal of old keys, without the quota guard, which deletes price history). Content-script reads of `storeProfiles` are allowed; writes must call `changeStoreProfile`.
 
 #### Changing what is stored
 
@@ -128,10 +132,10 @@ The default `historyRetentionDays` for new installs is 90 (down from 365). Exist
 
 ### Data Flow
 
-1. User clicks "Track Price" → service worker injects content script
-2. Content script auto-detects price or lets user pick element → sends `ELEMENT_SELECTED` to service worker
+1. User opens the popup → `detect-probe.ts` reads the page → the popup shows the price it found
+2. User clicks "Track this price", or picks the price on the page → `ELEMENT_SELECTED` goes to the service worker
 3. Service worker stores product in `chrome.storage.local`
-4. Hourly alarm triggers → check orchestrator routes each product through acquisition layers → extraction engine runs all methods on acquired HTML → updates storage → sends notification on price drop
+4. Hourly alarm triggers → check orchestrator routes each product through acquisition layers → extraction engine runs all methods on acquired HTML → updates storage → sends notification on price drop (for a product with a target price, only when the price reaches it)
 
 ### Domain Technical Profiling
 
@@ -139,7 +143,7 @@ The default `historyRetentionDays` for new installs is 90 (down from 365). Exist
 
 ### Price Extraction Priority
 
-Extraction methods are tried in order: Platform Data (variant extraction) → JSON-LD → Open Graph → Microdata → DSL Recipe → CSS Selector → Chrome AI → Cloud LLM. When the page's data tells the tracked variant from the others (`ScrapePriceResponse.trackedVariant` is set), the later methods do not run: they would read the default variant. `not_listed` and `unresolved` (e.g. the page states only a price range) are not errors: the last price stays, checks go on, and `TrackedProduct.priceMissingReason` makes the popup and dashboard say that the price is not updated. For `unresolved`, a tab may supply the price through the saved selector, but only if the options selected in it (`selectedAttributes` from `price-extractor.js`) are the tracked ones. Neither AI runs for a sold-out product: it may have no price, and an AI would take one from another product. Each attempt is logged in `CheckLogEntry.attempts` with timing data for diagnostics. All acquisition paths (tab and network) feed into the same unified extraction engine.
+Extraction methods are tried in order: Platform Data (variant extraction) → JSON-LD → Open Graph → Microdata → DSL Recipe → CSS Selector → Chrome AI → Cloud LLM. When the page's data tells the tracked variant from the others (`ScrapePriceResponse.trackedVariant` is set), the later methods do not run: they would read the default variant. `not_listed` and `unresolved` (e.g. the page states only a price range) are not errors: the last price stays, checks go on, and `TrackedProduct.priceMissingReason` makes the popup and dashboard say that the price is not updated. The same goes for `other_currency`: a price in a currency that surely differs from the saved one is not compared with it, after a tab was tried. `isOtherCurrency()` lets one dollar pass for another, yen for yuan, and a bare "$" for anything. `unavailable` (sold out and without a price) only stops the old price from counting as a deal. For `unresolved`, a tab may supply the price through the saved selector, but only if the options selected in it (`selectedAttributes` from `price-extractor.js`) are the tracked ones. Neither AI runs for a sold-out product: it may have no price, and an AI would take one from another product. Each attempt is logged in `CheckLogEntry.attempts` with timing data for diagnostics. All acquisition paths (tab and network) feed into the same unified extraction engine.
 
 ### Cross-Browser Support
 
@@ -180,7 +184,7 @@ make lint && make format-check && make test && make build && bash extension/scri
 
 ## CSS Conventions
 
-Four CSS files in `static/`: `theme.css` (design tokens), `shared.css` (badges, tags, trust signals — shared across popup/dashboard), `popup.css` (popup-only), `dashboard.css` (dashboard-only). Use CSS classes from these files — do not use inline style overrides for sizing/spacing on shared components. Badge size modifier: `.trust-badge-sm` (11px). When adding new UI elements, define CSS classes in the appropriate file first.
+CSS files in `static/`: `theme.css` (tokens, buttons, icon buttons), `shared.css` (what the popup and the dashboard share), `popup.css`, and `dashboard/*.css`, which `esbuild.mjs` joins into `dashboard.css`. `theme.css` from its first `:root` on is also used by the panel in the shop's page, so keep `@font-face` above it. Do not use inline style overrides for sizing or spacing on shared components. `DESIGN.md` describes the design. Two colours have one meaning each: mint (`--deal`) is "cheaper than when the product was added", pink (`--alert`) is "the user should look at this". What stands on yellow, mint or pink gets the class `on-bright`, which turns it to ink in both themes. `static/art/` has the halftone pictures, shown by `ui/Art.tsx`, and the dots of the backgrounds (`screen-*.svg`), so set `background-color` on a field that has them: `background` removes them.
 
 ## Design Workspace
 

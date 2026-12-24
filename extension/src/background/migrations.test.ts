@@ -87,6 +87,24 @@ describe('step 1 → 2', () => {
   });
 });
 
+describe('step 3 → 4', () => {
+  it.each([
+    ['Failed to fetch', 'fetch_failed'],
+    ['Price element not found', 'no_price_found'],
+    ['captcha_blocked', 'captcha_blocked'],
+    ['no_price_found', 'no_price_found'],
+    ['permission_required', 'permission_required'],
+  ])('a product whose checks stopped with "%s" gets the reason %s', async (before, after) => {
+    const failed = { status: 'error', consecutiveErrors: 5 };
+    await chrome.storage.local.set({
+      schemaVersion: 3,
+      products: [saved({ ...failed, errorMessage: before })],
+    });
+    await migrateStorage();
+    expect((await stored()).products).toEqual([saved({ ...failed, errorMessage: after })]);
+  });
+});
+
 describe('migrateStorage', () => {
   const old = { schemaVersion: 1, products: [saved({ variantId: '0' })] };
 
@@ -115,7 +133,7 @@ describe('migrateStorage', () => {
 
   it('only notes the version on a fresh install', async () => {
     await migrateStorage();
-    expect(await stored()).toEqual({ schemaVersion: 3 });
+    expect(await stored()).toEqual({ schemaVersion: 4 });
   });
 
   it('leaves data of a later version alone', async () => {
@@ -134,13 +152,13 @@ describe('migrateStorage', () => {
     expect((await stored()).schemaVersion).toBe(1);
     finish();
     await Promise.all([write, migration]);
-    expect((await stored()).schemaVersion).toBe(3);
+    expect((await stored()).schemaVersion).toBe(4);
   });
 
   it('knows the version after the user deletes everything', async () => {
-    await chrome.storage.local.set({ ...old, schemaVersion: 3, 'checkLog:p1': [] });
+    await chrome.storage.local.set({ ...old, schemaVersion: 4, 'checkLog:p1': [] });
     await clearAllData();
-    expect(await stored()).toEqual({ schemaVersion: 3 });
+    expect(await stored()).toEqual({ schemaVersion: 4 });
   });
 });
 
@@ -177,7 +195,7 @@ describe('step 2 → 3', () => {
   it('turns what was spent into tokens and drops the old key', async () => {
     const data = await converted({ llmSettings: llm({}), llmSpendCents: spend });
     expect(data).toEqual({
-      schemaVersion: 3,
+      schemaVersion: 4,
       llmSettings: llm({}),
       llmTokenUsage: { month: '2026-12', tokens: 50_000 },
     });
@@ -193,7 +211,7 @@ describe('step 2 → 3', () => {
     const remove = vi.spyOn(chrome.storage.local, 'remove').mockRejectedValue(new Error('busy'));
     await migrateStorage();
     remove.mockRestore();
-    expect(await stored()).toMatchObject({ schemaVersion: 3, llmTokenUsage: { tokens: 50_000 } });
+    expect(await stored()).toMatchObject({ schemaVersion: 4, llmTokenUsage: { tokens: 50_000 } });
   });
 
   it('keeps the old keys when the write fails', async () => {

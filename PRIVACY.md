@@ -72,7 +72,7 @@ There is no remote data to delete because no data is ever transmitted to the dev
 ## User Rights (GDPR)
 
 Because all data is stored locally on your device, you have full control:
-- **Access**: View all your data in the Dashboard (Products, Stores, Logs tabs)
+- **Access**: View all your data in the Dashboard (Products, Stores, Checks tabs)
 - **Deletion**: Remove individual products, clear check logs, or uninstall the extension
 - **Portability**: Your data is in `chrome.storage.local` and can be exported via browser developer tools
 - **Rectification**: Edit tracked products directly in the Dashboard

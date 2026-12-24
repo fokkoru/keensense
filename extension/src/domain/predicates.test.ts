@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import type { TrackedProduct, StoreProfile, ExtensionSettings, PriceEntry } from '../shared/types';
+import type {
+  TrackedProduct,
+  StoreProfile,
+  ExtensionSettings,
+  PriceEntry,
+  StockStatus,
+} from '../shared/types';
 import {
   hasDroppedBelowBaseline,
   isAtTargetPrice,
@@ -13,13 +19,14 @@ import {
   isPermissionBlocked,
   shouldTransitionToError,
   stockChangePriority,
-  shouldNotifyPriceDrop,
+  priceNews,
   shouldFireStockNotification,
   shouldNotifyDiscount,
   shouldNotifyProductGone,
   hasUsefulStoreDetails,
-  storeTypeTrustLevel,
   isLlmActive,
+  isCheaperNow,
+  isTargetReached,
 } from './predicates';
 
 const HOUR = 60 * 60 * 1000;
@@ -414,47 +421,98 @@ describe('stockChangePriority', () => {
   });
 });
 
-// --- shouldNotifyPriceDrop ---
+// --- priceNews ---
 
-describe('shouldNotifyPriceDrop', () => {
-  it('returns true for significant drop with notifications enabled', () => {
+describe('priceNews', () => {
+  const read = (
+    oldPrice: number,
+    newPrice: number,
+    stock: StockStatus | undefined,
+    settings: ExtensionSettings,
+    product: Partial<TrackedProduct> = {}
+  ) => priceNews(oldPrice, makeProduct({ ...product, currentPrice: newPrice }), stock, settings);
+
+  it('is a drop for a significant drop with notifications enabled', () => {
     const settings = makeSettings({ priceDropThresholdPct: 5 });
-    expect(shouldNotifyPriceDrop(100, 90, 'in_stock', settings)).toBe(true);
+    expect(read(100, 90, 'in_stock', settings).news).toBe('drop');
   });
 
-  it('returns false when notifications disabled', () => {
+  it('is nothing when notifications are disabled', () => {
     const settings = makeSettings({ enableNotifications: false });
-    expect(shouldNotifyPriceDrop(100, 90, 'in_stock', settings)).toBe(false);
+    expect(read(100, 90, 'in_stock', settings).news).toBeNull();
   });
 
-  it('returns false for out_of_stock product', () => {
-    const settings = makeSettings();
-    expect(shouldNotifyPriceDrop(100, 90, 'out_of_stock', settings)).toBe(false);
+  it.each(['out_of_stock', 'discontinued'] as const)('is nothing for %s', (stock) => {
+    expect(read(100, 90, stock, makeSettings()).news).toBeNull();
   });
 
-  it('returns false for discontinued product', () => {
-    const settings = makeSettings();
-    expect(shouldNotifyPriceDrop(100, 90, 'discontinued', settings)).toBe(false);
-  });
-
-  it('returns false when drop is below threshold', () => {
+  it('is nothing when the drop is below the threshold', () => {
     const settings = makeSettings({ priceDropThresholdPct: 15 });
-    expect(shouldNotifyPriceDrop(100, 90, 'in_stock', settings)).toBe(false);
+    expect(read(100, 90, 'in_stock', settings).news).toBeNull();
   });
 
-  it('returns false when price increased', () => {
+  it('is nothing when the price increased', () => {
+    expect(read(100, 110, 'in_stock', makeSettings()).news).toBeNull();
+  });
+
+  it('is a drop for undefined stock (treated as available)', () => {
+    const settings = makeSettings({ priceDropThresholdPct: 5 });
+    expect(read(100, 90, undefined, settings).news).toBe('drop');
+  });
+
+  it('is nothing for an implausible drop (1000x parse error) even above threshold', () => {
+    const settings = makeSettings({ priceDropThresholdPct: 5 });
+    expect(read(623.99, 1.44, 'in_stock', settings).news).toBeNull();
+  });
+
+  describe('with a target price', () => {
+    const settings = makeSettings({ priceDropThresholdPct: 10 });
+    const news = (oldPrice: number, newPrice: number, targetPrice: number) =>
+      read(oldPrice, newPrice, 'in_stock', settings, { targetPrice }).news;
+
+    it('is nothing above the target, however deep the drop', () => {
+      expect(news(100, 60, 50)).toBeNull();
+    });
+
+    it('is the target when the price reaches it, even below the threshold', () => {
+      expect(news(51, 50, 50)).toBe('target');
+    });
+
+    it('is an ordinary drop, which needs the threshold, once the price is under the target', () => {
+      expect(news(50, 49, 50)).toBeNull();
+      expect(news(50, 40, 50)).toBe('drop');
+    });
+  });
+
+  describe('when the target is reached while the product is sold out', () => {
     const settings = makeSettings();
-    expect(shouldNotifyPriceDrop(100, 110, 'in_stock', settings)).toBe(false);
-  });
+    const waiting = { targetPrice: 85, isTargetUnreported: true };
 
-  it('returns true for undefined stock (treated as available)', () => {
-    const settings = makeSettings({ priceDropThresholdPct: 5 });
-    expect(shouldNotifyPriceDrop(100, 90, undefined, settings)).toBe(true);
-  });
+    it('waits until it can be bought', () => {
+      const soldOut = read(100, 80, 'out_of_stock', settings, { targetPrice: 85 });
+      expect(soldOut).toEqual({ news: null, isTargetUnreported: true });
+      expect(read(80, 80, 'out_of_stock', settings, waiting)).toEqual(soldOut);
+      expect(read(80, 80, 'in_stock', settings, waiting)).toEqual({
+        news: 'target',
+        isTargetUnreported: false,
+      });
+    });
 
-  it('suppresses an implausible drop (1000x parse error) even above threshold', () => {
-    const settings = makeSettings({ priceDropThresholdPct: 5 });
-    expect(shouldNotifyPriceDrop(623.99, 1.44, 'in_stock', settings)).toBe(false);
+    it('stops waiting when the price rises above the target', () => {
+      expect(read(80, 90, 'out_of_stock', settings, waiting).isTargetUnreported).toBe(false);
+    });
+
+    it('takes no implausible price for the target', () => {
+      const parseError = read(100, 1, 'out_of_stock', settings, { targetPrice: 85 });
+      expect(parseError).toEqual({ news: null, isTargetUnreported: false });
+    });
+
+    it('keeps waiting while the price that was read is implausible', () => {
+      expect(read(80, 1, 'in_stock', settings, waiting)).toEqual({
+        news: null,
+        isTargetUnreported: true,
+      });
+    });
   });
 });
 
@@ -484,6 +542,11 @@ describe('shouldFireStockNotification', () => {
   it('returns false for null priority', () => {
     const settings = makeSettings();
     expect(shouldFireStockNotification(null, settings)).toBe(false);
+  });
+
+  it('returns false when all notifications are off', () => {
+    const settings = makeSettings({ enableNotifications: false });
+    expect(shouldFireStockNotification('high', settings)).toBe(false);
   });
 
   it('returns false when stock notifications disabled', () => {
@@ -564,30 +627,6 @@ describe('hasUsefulStoreDetails', () => {
   });
 });
 
-// --- storeTypeTrustLevel ---
-
-describe('storeTypeTrustLevel', () => {
-  it('returns neutral for marketplace', () => {
-    expect(storeTypeTrustLevel('marketplace')).toBe('neutral');
-  });
-
-  it('returns positive for single_brand', () => {
-    expect(storeTypeTrustLevel('single_brand')).toBe('positive');
-  });
-
-  it('returns positive for multi_brand', () => {
-    expect(storeTypeTrustLevel('multi_brand')).toBe('positive');
-  });
-
-  it('returns positive for null', () => {
-    expect(storeTypeTrustLevel(null)).toBe('positive');
-  });
-
-  it('returns positive for undefined', () => {
-    expect(storeTypeTrustLevel(undefined)).toBe('positive');
-  });
-});
-
 // --- isLlmActive ---
 
 describe('isLlmActive', () => {
@@ -645,5 +684,28 @@ describe('isLlmActive', () => {
 
   it('returns false for undefined', () => {
     expect(isLlmActive(undefined)).toBe(false);
+  });
+});
+
+describe('isCheaperNow and isTargetReached', () => {
+  const lower = { originalPrice: 100, currentPrice: 80, targetPrice: 90 };
+
+  it('need a price that checks still confirm', () => {
+    expect(isCheaperNow(makeProduct(lower))).toBe(true);
+    expect(isTargetReached(makeProduct(lower))).toBe(true);
+    expect(isCheaperNow(makeProduct({ ...lower, currentPrice: 100 }))).toBe(false);
+  });
+
+  it.each<Partial<TrackedProduct>>([
+    { pausedReason: 'page_not_found' },
+    { pausedReason: 'user' },
+    { status: 'error' },
+    { priceMissingReason: 'not_listed' },
+    { errorMessage: 'permission_required' },
+    { consecutiveErrors: 1 },
+    { status: 'degraded' },
+  ])('are false for %o', (state) => {
+    expect(isCheaperNow(makeProduct({ ...lower, ...state }))).toBe(false);
+    expect(isTargetReached(makeProduct({ ...lower, ...state }))).toBe(false);
   });
 });

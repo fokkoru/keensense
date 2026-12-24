@@ -7,13 +7,13 @@ import type {
   TriggeredBy,
   SiteTechnicalProfile,
   StockStatus,
-  ExtractionAttempt,
-  ExtractionMethod,
+  CheckLogEntry,
   CheckLogError,
+  ExtensionSettings,
 } from '../shared/types';
-import { PERMISSION_REQUIRED_ERROR } from '../shared/types';
 import {
-  updateProduct,
+  changeProduct,
+  getProducts,
   beginCheckLog,
   finalizeCheckLog,
   permissionBlockedLogEntry,
@@ -27,27 +27,37 @@ import {
   saveEnrichment,
   getStoreProfile,
 } from '../shared/storage';
-import { parseMoney, formatPrice, extractDomain, type MoneyContext } from '../shared/price';
+import {
+  parseMoney,
+  formatPrice,
+  extractDomain,
+  isOtherCurrency,
+  type MoneyContext,
+} from '../shared/price';
 import { normalizeAvailability } from '../shared/extraction';
 import {
   notifyStockChange,
+  notifyTargetAvailable,
   notifyPriceDrop,
   notifyPriceAppeared,
   notifyDiscountDetected,
   notifyProductGone,
   notifyPageChanged,
+  incrementBadge,
 } from './notifier';
 import {
   isAvailable,
+  isStatedUnavailable,
+  lastPlausiblePrice,
   stockChangePriority,
-  shouldNotifyPriceDrop,
+  priceNews,
   shouldFireStockNotification,
   shouldNotifyDiscount,
   shouldNotifyProductGone,
   discountPercent,
   isLlmActive,
 } from '../domain/predicates';
-import { transitionProductState } from '../domain/product-status';
+import { permissionBlocked, transitionProductState } from '../domain/product-status';
 import { isDowngrade } from '../domain/extraction-fidelity';
 import { isWithinQuietHours } from '../shared/quiet-hours';
 import { tabBudgetOf, type CheckRunContext } from './check-context';
@@ -222,7 +232,10 @@ async function routeAcquisition(
     response.technicalProfile?.backgroundFetchBlocked ||
     technicalProfile?.requiresJsForPrice ||
     response.technicalProfile?.requiresJsForPrice;
-  const mayGainFromTab = (!isSufficient || response.error) && mayNeedScripts;
+  const mayGainFromTab =
+    ((!isSufficient || response.error) && mayNeedScripts) ||
+    // The shop knows the user's currency by a cookie, which only a tab sends.
+    (response.price !== null && isOtherCurrency(product.currency, response.currency));
   if (!needsTab(response) && !mayGainFromTab) {
     product.isTabCheckDeferred = false;
     return response;
@@ -237,27 +250,6 @@ async function routeAcquisition(
     return fromTab;
   }
   return isSufficient ? response : fromTab;
-}
-
-const METHOD_CONFIDENCE: Record<ExtractionMethod, number> = {
-  schema_jsonld: 0.95,
-  open_graph: 0.95,
-  microdata: 0.95,
-  platform_data: 0.9,
-  recipe: 0.8,
-  dom_selector: 0.6,
-  availability_selector: 0.6,
-  llm: 0.5,
-};
-
-function attemptConfidence(attempt: ExtractionAttempt): number {
-  if (!attempt.success) return 0;
-  if (attempt.method === 'llm' && attempt.llmModel === 'chrome-built-in-ai') return 0.55;
-  return METHOD_CONFIDENCE[attempt.method] ?? 0.5;
-}
-
-function withConfidence(attempts: ExtractionAttempt[]): ExtractionAttempt[] {
-  return attempts.map((a) => ({ ...a, confidence: attemptConfidence(a) }));
 }
 
 interface ClassifiedError {
@@ -288,16 +280,29 @@ export function classifyCheckLogError(
   return { error: 'fetch_failed', errorDetail: responseError };
 }
 
+function loggedProfile(
+  profile: SiteTechnicalProfile | undefined
+): CheckLogEntry['technicalProfile'] {
+  return profile && { platform: profile.platform, botProtection: profile.botProtection };
+}
+
 // --- Notification intents (collected during helpers, fired after persistence) ---
 
 export type NotificationIntent =
-  | { type: 'price_drop'; product: TrackedProduct; oldPrice: number; newPrice: number }
+  | {
+      type: 'price_drop';
+      product: TrackedProduct;
+      oldPrice: number;
+      newPrice: number;
+      isTargetNews: boolean;
+    }
+  | { type: 'target_available'; product: TrackedProduct }
   | { type: 'price_appeared'; product: TrackedProduct; price: number }
   | {
       type: 'stock_changed';
       product: TrackedProduct;
       newStock: StockStatus;
-      priority: 'high' | 'medium' | 'low';
+      priority: 'high' | 'medium' | 'low' | null;
     }
   | { type: 'discount_detected'; product: TrackedProduct; salePrice: number; listPrice: number }
   | { type: 'product_gone'; product: TrackedProduct }
@@ -326,12 +331,27 @@ export function applyRecipeOutcome(
   }
 }
 
+function priceMissingReason(
+  { currentPrice, currency }: TrackedProduct,
+  newPrice: number | null,
+  { currency: newCurrency, availability, trackedVariant }: ScrapePriceResponse
+): TrackedProduct['priceMissingReason'] {
+  // Compared as bare numbers, €80 would be a drop from $100.
+  if (newPrice !== null) {
+    return isOtherCurrency(currency, newCurrency) ? 'other_currency' : undefined;
+  }
+  if (trackedVariant && trackedVariant !== 'listed') return trackedVariant;
+  if (currentPrice === null) return undefined;
+  const stock = normalizeAvailability(availability);
+  return isStatedUnavailable(stock) ? 'unavailable' : undefined;
+}
+
 /** @internal */
 export function applyPriceObservation(
   prev: PrevSnapshot,
   draft: TrackedProduct,
   response: ScrapePriceResponse,
-  settings: import('../shared/types').ExtensionSettings,
+  settings: ExtensionSettings,
   intents: NotificationIntent[],
   ctx: MoneyContext = {}
 ): number | null {
@@ -356,9 +376,10 @@ export function applyPriceObservation(
     return null;
   }
 
+  const { error: failure } = classifyCheckLogError(response.error, response.technicalProfile);
   if (response.error && response.error !== 'no_price_found') {
     draft.consecutiveErrors++;
-    draft.errorMessage = response.error;
+    draft.errorMessage = failure!;
     draft.lastCheckedAt = Date.now();
     const next = transitionProductState(draft, {
       type: 'error_incremented',
@@ -369,17 +390,12 @@ export function applyPriceObservation(
     return null;
   }
 
-  draft.priceMissingReason =
-    response.price === null && response.trackedVariant !== 'listed'
-      ? response.trackedVariant
-      : undefined;
+  const newPrice = response.price === null ? null : parseMoney(response.price, ctx).amount;
+  draft.priceMissingReason = priceMissingReason(draft, newPrice, response);
 
-  if (response.price === null || parseMoney(response.price, ctx).amount === null) {
-    const rawStock = normalizeAvailability(response.availability);
+  if (newPrice === null || draft.priceMissingReason) {
     const priceAbsentByDesign =
-      rawStock === 'out_of_stock' ||
-      rawStock === 'discontinued' ||
-      rawStock === 'back_order' ||
+      draft.priceMissingReason !== undefined ||
       lacksTrackedVariant(response) ||
       draft.currentPrice === null;
 
@@ -392,7 +408,7 @@ export function applyPriceObservation(
       draft.pausedReason = next.pausedReason;
     } else {
       draft.consecutiveErrors++;
-      draft.errorMessage = response.error || 'Price element not found';
+      draft.errorMessage = failure ?? 'no_price_found';
       draft.lastCheckedAt = Date.now();
       const next = transitionProductState(draft, {
         type: 'error_incremented',
@@ -404,14 +420,8 @@ export function applyPriceObservation(
     return null;
   }
 
-  const newPrice = parseMoney(response.price, ctx).amount;
-  if (newPrice === null) {
-    draft.consecutiveErrors++;
-    draft.errorMessage = 'Could not parse price text';
-    return null;
-  }
-
   const isFirstPrice = draft.originalPrice === null;
+  const oldPrice = lastPlausiblePrice(draft.priceHistory) ?? prev.price;
 
   if (isFirstPrice) {
     draft.originalPrice = newPrice;
@@ -446,11 +456,21 @@ export function applyPriceObservation(
     if (settings.enableNotifications) {
       intents.push({ type: 'price_appeared', product: draft, price: newPrice });
     }
-  } else if (prev.price !== null) {
+  } else if (oldPrice !== null) {
     const newStock = normalizeAvailability(response.availability);
     const stock = newStock === 'unknown' ? draft.currentStock : newStock;
-    if (shouldNotifyPriceDrop(prev.price, newPrice, stock, settings)) {
-      intents.push({ type: 'price_drop', product: draft, oldPrice: prev.price, newPrice });
+    const { news, isTargetUnreported } = priceNews(oldPrice, draft, stock, settings);
+    draft.isTargetUnreported = isTargetUnreported || undefined;
+    if (news && newPrice < oldPrice) {
+      intents.push({
+        type: 'price_drop',
+        product: draft,
+        oldPrice,
+        newPrice,
+        isTargetNews: news === 'target',
+      });
+    } else if (news) {
+      intents.push({ type: 'target_available', product: draft });
     }
   }
 
@@ -481,9 +501,11 @@ export function applyStockObservation(
   prev: PrevSnapshot,
   draft: TrackedProduct,
   response: ScrapePriceResponse,
-  settings: import('../shared/types').ExtensionSettings,
+  settings: ExtensionSettings,
   intents: NotificationIntent[]
 ): void {
+  // A page that was not read says nothing about the stock.
+  if (response.error && response.error !== 'no_price_found') return;
   const newStock = normalizeAvailability(response.availability);
 
   if (newStock !== 'unknown') {
@@ -498,15 +520,17 @@ export function applyStockObservation(
       draft.lastStockChangedAt = Date.now();
 
       const priority = stockChangePriority(prev.stock, newStock);
-      if (shouldFireStockNotification(priority, settings)) {
-        intents.push({ type: 'stock_changed', product: draft, newStock, priority: priority! });
+      // That message tells the stock too.
+      const isStockTold = intents.some((intent) => intent.type === 'target_available');
+      if (!isStockTold && shouldFireStockNotification(priority, settings)) {
+        intents.push({ type: 'stock_changed', product: draft, newStock, priority });
       }
-
-      if (newStock === 'discontinued') {
-        const next = transitionProductState(draft, { type: 'stock_discontinued' });
-        draft.status = next.status;
-        draft.pausedReason = next.pausedReason;
-      }
+    }
+    // Also when it was so before: the user may have turned the checks on to see whether it is back.
+    if (newStock === 'discontinued') {
+      const next = transitionProductState(draft, { type: 'stock_discontinued' });
+      draft.status = next.status;
+      draft.pausedReason = next.pausedReason;
     }
   } else if (
     isAvailabilityOnlyProduct(draft) &&
@@ -524,7 +548,7 @@ export async function applyDiscountObservation(
   draft: TrackedProduct,
   response: ScrapePriceResponse,
   newPrice: number | null,
-  settings: import('../shared/types').ExtensionSettings,
+  settings: ExtensionSettings,
   intents: NotificationIntent[],
   ctx: MoneyContext = {}
 ): Promise<void> {
@@ -539,14 +563,22 @@ export async function applyDiscountObservation(
   const existingEnrichment = await getEnrichment(draft.id);
   const isNewDiscount =
     !existingEnrichment?.listPrice || existingEnrichment.listPrice !== listPriceNum;
-  await saveEnrichment(draft.id, {
-    ...(existingEnrichment ?? { enrichedAt: Date.now() }),
-    listPrice: listPriceNum,
-    discountPercent: discountPct,
-    enrichedAt: Date.now(),
-  });
+  await saveEnrichment(
+    draft.id,
+    {
+      ...(existingEnrichment ?? { enrichedAt: Date.now() }),
+      listPrice: listPriceNum,
+      discountPercent: discountPct,
+      enrichedAt: Date.now(),
+    },
+    draft.lastCheckedAt
+  );
 
-  if (isNewDiscount && shouldNotifyDiscount(settings, listPriceNum, newPrice)) {
+  // One check, one message about the price. With a target set, only the target counts.
+  const isPriceSettled =
+    draft.targetPrice !== undefined ||
+    intents.some(({ type }) => type === 'price_drop' || type === 'price_appeared');
+  if (isNewDiscount && !isPriceSettled && shouldNotifyDiscount(settings, listPriceNum, newPrice)) {
     intents.push({
       type: 'discount_detected',
       product: draft,
@@ -556,58 +588,100 @@ export async function applyDiscountObservation(
   }
 }
 
-async function fireNotifications(intents: NotificationIntent[]): Promise<void> {
-  const settings = await getSettings();
-  if (isWithinQuietHours(settings)) return;
+/** Quiet hours hold back the message, not the fact: the badge still counts it. */
+async function fireNotifications(
+  checked: TrackedProduct,
+  intents: NotificationIntent[],
+  settings: ExtensionSettings
+): Promise<void> {
+  if (!settings.enableNotifications || intents.length === 0) return;
+  const stored = (await getProducts()).find((p) => p.id === checked.id);
+  if (!stored || !isSameRevision(stored, checked) || stored.pausedReason === 'user') return;
+
+  const isQuiet = isWithinQuietHours(settings);
   for (const intent of intents) {
-    switch (intent.type) {
-      case 'price_drop':
-        await notifyPriceDrop(intent.product, intent.oldPrice, intent.newPrice);
-        break;
-      case 'price_appeared':
-        await notifyPriceAppeared(intent.product, intent.price);
-        break;
-      case 'stock_changed':
-        if (intent.newStock === 'in_stock' && settings.backInStockNotifications === false) break;
-        notifyStockChange(intent.product, intent.newStock, intent.priority);
-        break;
-      case 'discount_detected':
-        await notifyDiscountDetected(intent.product, intent.salePrice, intent.listPrice);
-        break;
-      case 'product_gone':
-        notifyProductGone(intent.product);
-        break;
-      case 'page_changed':
-        notifyPageChanged(intent.product);
-        break;
+    if (isQuiet) {
+      await incrementBadge();
+      continue;
     }
+    try {
+      await send(intent);
+    } catch (e) {
+      log.warn('notification not shown', { type: intent.type, error: String(e) });
+    }
+  }
+}
+
+async function send(intent: NotificationIntent): Promise<void> {
+  switch (intent.type) {
+    case 'price_drop':
+      await notifyPriceDrop(intent.product, intent.oldPrice, intent.newPrice, intent.isTargetNews);
+      break;
+    case 'target_available':
+      await notifyTargetAvailable(intent.product);
+      break;
+    case 'price_appeared':
+      await notifyPriceAppeared(intent.product, intent.price);
+      break;
+    case 'stock_changed':
+      await notifyStockChange(intent.product, intent.newStock, intent.priority);
+      break;
+    case 'discount_detected':
+      await notifyDiscountDetected(intent.product, intent.salePrice, intent.listPrice);
+      break;
+    case 'product_gone':
+      await notifyProductGone(intent.product);
+      break;
+    case 'page_changed':
+      await notifyPageChanged(intent.product);
+      break;
   }
 }
 
 // --- Orchestrator ---
 
+/** `discarded`: the product was deleted or picked again meanwhile, so the result is not about it. */
+export type CheckOutcome = { kind: 'accepted'; price: number | null } | { kind: 'discarded' };
+
+/** Picking the price on the page and every finished check stamp `lastCheckedAt`. */
+function isSameRevision(a: TrackedProduct, b: TrackedProduct): boolean {
+  return a.lastCheckedAt === b.lastCheckedAt;
+}
+
+/**
+ * Applies the result of a check of `checked` to the stored product, which has what the user did
+ * while the page was loading. Returns the saved product, or null when the result is discarded.
+ */
+async function saveResult(
+  checked: TrackedProduct,
+  change: (stored: TrackedProduct) => TrackedProduct
+): Promise<TrackedProduct | null> {
+  let isAccepted = false;
+  const saved = await changeProduct(checked.id, (stored) => {
+    isAccepted = isSameRevision(stored, checked);
+    return isAccepted ? change(stored) : stored;
+  });
+  return isAccepted ? saved : null;
+}
+
+/** For what follows once the price is saved: its failure does not make the check a failed one. */
+async function attempt(step: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (e) {
+    log.warn('a step after the price was saved failed', { step, error: String(e) });
+  }
+}
+
 /** @internal */
 export async function applyCheckResult(
   state: CheckState,
   response: ScrapePriceResponse
-): Promise<number | null> {
+): Promise<CheckOutcome> {
   const { product, domain, now, allowLlmRegeneration } = state;
-
-  // Snapshot for comparisons — captured BEFORE any mutations
-  const prev: PrevSnapshot = {
-    price: product.currentPrice,
-    stock: (product.currentStock ?? 'unknown') as StockStatus,
-    extractionMethod: product.extractionMethod,
-  };
 
   const settings = await getSettings();
   const intents: NotificationIntent[] = [];
-
-  // Save recipe (async — must happen before price observation touches extractionMethod)
-  if (response.newRecipe) {
-    await saveRecipe(product.id, response.newRecipe);
-  }
-  applyRecipeOutcome(product, response, allowLlmRegeneration, now);
 
   // Thread the signals the codebase already knows into the numeric parser. `response.currency`
   // may be a bare symbol on the tab path — `parseMoney` ignores any non-ISO isoCurrency, so no
@@ -618,40 +692,32 @@ export async function applyCheckResult(
     country: product.country ?? response.country,
   };
 
-  const newPrice = applyPriceObservation(prev, product, response, settings, intents, moneyCtx);
-  applyStockObservation(prev, product, response, settings, intents);
-  await applyDiscountObservation(product, response, newPrice, settings, intents, moneyCtx);
-
-  if (!product.country && response.country) {
-    product.country = response.country;
-  }
-
-  // Persist FIRST — if this throws, intents are discarded
-  await updateProduct(product.id, {
-    originalPrice: product.originalPrice,
-    currentPrice: product.currentPrice,
-    currency: product.currency,
-    priceHistory: product.priceHistory,
-    lastCheckedAt: product.lastCheckedAt,
-    consecutiveErrors: product.consecutiveErrors,
-    consecutiveDowngrades: product.consecutiveDowngrades,
-    errorMessage: product.errorMessage,
-    status: product.status,
-    pausedReason: product.pausedReason,
-    extractionMethod: product.extractionMethod,
-    lastRegenAttemptAt: product.lastRegenAttemptAt,
-    currentStock: product.currentStock,
-    stockHistory: product.stockHistory,
-    lastStockChangedAt: product.lastStockChangedAt,
-    country: product.country,
-    recipeSuccessfulCheckRuns: product.recipeSuccessfulCheckRuns,
-    variantAttributes: product.variantAttributes,
-    priceMissingReason: product.priceMissingReason,
-    isTabCheckDeferred: product.isTabCheckDeferred,
+  let newPrice: number | null = null;
+  const saved = await saveResult(product, (stored) => {
+    const draft: TrackedProduct = { ...stored, isTabCheckDeferred: product.isTabCheckDeferred };
+    const prev: PrevSnapshot = {
+      price: stored.currentPrice,
+      stock: stored.currentStock ?? 'unknown',
+      extractionMethod: stored.extractionMethod,
+    };
+    applyRecipeOutcome(draft, response, allowLlmRegeneration, now);
+    newPrice = applyPriceObservation(prev, draft, response, settings, intents, moneyCtx);
+    applyStockObservation(prev, draft, response, settings, intents);
+    draft.country ||= response.country ?? undefined;
+    return draft;
   });
+  if (!saved) return { kind: 'discarded' };
 
-  if (response.meta) {
-    const { organization: _org, siteName: _site, ...productFields } = response.meta;
+  const { newRecipe, meta, technicalProfile } = response;
+  if (newRecipe) {
+    await attempt('recipe', () => saveRecipe(saved.id, newRecipe, saved.lastCheckedAt));
+  }
+  await attempt('discount', () =>
+    applyDiscountObservation(saved, response, newPrice, settings, intents, moneyCtx)
+  );
+
+  if (meta) {
+    const { organization: _org, siteName: _site, ...productFields } = meta;
     const hasProductMeta =
       productFields.imageUrl ||
       productFields.brand ||
@@ -659,27 +725,28 @@ export async function applyCheckResult(
       productFields.rating ||
       productFields.categoryPath;
     if (hasProductMeta) {
-      await saveProductMeta(product.id, productFields);
+      await attempt('meta', () => saveProductMeta(saved.id, productFields, saved.lastCheckedAt));
     }
   }
 
-  if (response.meta?.organization || response.meta?.siteName) {
-    await maybeUpdateStoreProfile(domain, response.meta);
+  if (meta?.organization || meta?.siteName) {
+    await attempt('store profile', () => maybeUpdateStoreProfile(domain, meta));
   }
 
-  if (response.technicalProfile) {
-    await mergeTechnicalProfile(
-      domain,
-      response.technicalProfile,
-      hasSufficientObservation(product, response),
-      response.extractionMethod
+  if (technicalProfile) {
+    await attempt('technical profile', () =>
+      mergeTechnicalProfile(
+        domain,
+        technicalProfile,
+        hasSufficientObservation(product, response),
+        response.extractionMethod
+      )
     );
   }
 
-  // Notify LAST — only reached if persistence succeeded
-  await fireNotifications(intents);
+  await attempt('notifications', () => fireNotifications(saved, intents, settings));
 
-  return newPrice;
+  return { kind: 'accepted', price: newPrice };
 }
 
 export async function processProductCheck(
@@ -709,16 +776,8 @@ export async function processProductCheck(
 
   try {
     if (!(await hasHostPermission(product.url))) {
-      const nextState = transitionProductState(product, { type: 'permission_blocked' });
-      product.status = nextState.status;
-      product.pausedReason = nextState.pausedReason;
-      product.errorMessage = PERMISSION_REQUIRED_ERROR;
       // do not bump consecutiveErrors or stamp lastCheckedAt — the check never ran
-      await updateProduct(product.id, {
-        status: product.status,
-        pausedReason: product.pausedReason,
-        errorMessage: PERMISSION_REQUIRED_ERROR,
-      });
+      await changeProduct(product.id, permissionBlocked);
       try {
         await finalizeCheckLog(
           product.id,
@@ -744,7 +803,9 @@ export async function processProductCheck(
       state = await prepareCheckState(product, triggeredBy);
       const response = await routeAcquisition(ctx, state);
       lastResponse = response;
-      const newPrice = await applyCheckResult(state, response);
+      const outcome = await applyCheckResult(state, response);
+      if (outcome.kind === 'discarded') return null;
+      const newPrice = outcome.price;
 
       try {
         const classified = classifyCheckLogError(response.error, response.technicalProfile);
@@ -753,7 +814,7 @@ export async function processProductCheck(
           productId: product.id,
           timestamp: logTimestamp,
           acquisitionLayer: state.acquisitionLayer,
-          attempts: withConfidence(response.attempts ?? []),
+          attempts: response.attempts ?? [],
           resultPrice: newPrice,
           resultCurrency: response.currency ?? null,
           resultMethod: response.extractionMethod ?? null,
@@ -766,14 +827,7 @@ export async function processProductCheck(
               ? 'completed'
               : 'failed',
           httpStatus: response.httpStatus,
-          technicalProfile: response.technicalProfile
-            ? {
-                platform: response.technicalProfile.platform,
-                framework: response.technicalProfile.framework,
-                botProtection: response.technicalProfile.botProtection,
-                backgroundFetchBlocked: response.technicalProfile.backgroundFetchBlocked,
-              }
-            : undefined,
+          technicalProfile: loggedProfile(response.technicalProfile),
           layersAttempted: state.layersAttempted,
           htmlSnippet: newPrice == null ? response.htmlSnippet : undefined,
         });
@@ -790,25 +844,18 @@ export async function processProductCheck(
         return null;
       }
 
-      const errorMessage = e instanceof Error ? e.message : String(e);
-      product.consecutiveErrors++;
-      product.errorMessage = errorMessage;
-      product.lastCheckedAt = Date.now();
-      const nextState = transitionProductState(product, {
-        type: 'error_incremented',
-        consecutiveErrors: product.consecutiveErrors,
-      });
-      product.status = nextState.status;
-      product.pausedReason = nextState.pausedReason;
-
       try {
-        await updateProduct(product.id, {
-          consecutiveErrors: product.consecutiveErrors,
-          errorMessage: product.errorMessage,
-          lastCheckedAt: product.lastCheckedAt,
-          status: product.status,
-          pausedReason: product.pausedReason,
+        const saved = await saveResult(product, (stored) => {
+          const consecutiveErrors = stored.consecutiveErrors + 1;
+          return {
+            ...stored,
+            ...transitionProductState(stored, { type: 'error_incremented', consecutiveErrors }),
+            consecutiveErrors,
+            errorMessage: 'fetch_failed',
+            lastCheckedAt: Date.now(),
+          };
         });
+        if (!saved) return null;
       } catch (storageErr) {
         log.error('failed to persist error state', { error: String(storageErr) });
       }
@@ -819,24 +866,17 @@ export async function processProductCheck(
           productId: product.id,
           timestamp: logTimestamp,
           acquisitionLayer: state?.acquisitionLayer ?? 'network',
-          attempts: withConfidence(lastResponse?.attempts ?? []),
+          attempts: lastResponse?.attempts ?? [],
           resultPrice: null,
           resultCurrency: null,
           resultMethod: null,
           error: 'fetch_failed',
-          errorDetail: errorMessage,
+          errorDetail: e instanceof Error ? e.message : String(e),
           durationMs: Math.round(performance.now() - checkStart),
           triggeredBy,
           checkStatus: 'failed',
           httpStatus: lastResponse?.httpStatus,
-          technicalProfile: lastResponse?.technicalProfile
-            ? {
-                platform: lastResponse.technicalProfile.platform,
-                framework: lastResponse.technicalProfile.framework,
-                botProtection: lastResponse.technicalProfile.botProtection,
-                backgroundFetchBlocked: lastResponse.technicalProfile.backgroundFetchBlocked,
-              }
-            : undefined,
+          technicalProfile: loggedProfile(lastResponse?.technicalProfile),
           layersAttempted: state?.layersAttempted ?? [],
           htmlSnippet: lastResponse?.htmlSnippet,
         });

@@ -1,357 +1,237 @@
 @font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 400;
+  font-family: 'Sofia Sans';
+  font-weight: 1 1000;
   font-display: swap;
-  src: url('fonts/Inter-Regular.woff2') format('woff2');
+  src: url('fonts/SofiaSans-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
 }
 @font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 500;
+  font-family: 'Sofia Sans';
+  font-weight: 1 1000;
   font-display: swap;
-  src: url('fonts/Inter-Medium.woff2') format('woff2');
+  src: url('fonts/SofiaSans-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 600;
+  font-family: 'Sofia Sans Condensed';
+  font-weight: 1 1000;
   font-display: swap;
-  src: url('fonts/Inter-SemiBold.woff2') format('woff2');
+  src: url('fonts/SofiaSansCondensed-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
 }
 @font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 700;
+  font-family: 'Sofia Sans Condensed';
+  font-weight: 1 1000;
   font-display: swap;
-  src: url('fonts/Inter-Bold.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Geist Mono';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('fonts/GeistMono-Regular.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Geist Mono';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('fonts/GeistMono-Medium.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Geist Mono';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('fonts/GeistMono-SemiBold.woff2') format('woff2');
+  src: url('fonts/SofiaSansCondensed-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
-  /* Semantic surfaces (light is default) — mint-tinted neutrals */
-  --bg: #f5f8f7;
+  /* The four colours of the leaflet. They are the same in both themes. */
+  --brand: #ffdf1b;
+  --ink: #0b1437;
+  /* Mint has one meaning: cheaper than when the product was added. */
+  --deal: #3df0cf;
+  /* Pink has one meaning: something the user should look at. */
+  --alert: #ff5fa8;
+
+  --font: 'Sofia Sans', system-ui, sans-serif;
+  --font-price: 'Sofia Sans Condensed', 'Sofia Sans', system-ui, sans-serif;
+  --font-code: ui-monospace, Menlo, Consolas, monospace;
+
+  --radius: 4px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* A menu repeats the theme: it opens from places that `.on-bright` has recoloured. */
+:root,
+.menu {
+  color-scheme: light;
+
+  --ground: #fffae0;
   --surface: #ffffff;
-  --surface-raised: #eef3f2;
-  --surface-overlay: #ffffff;
-  --border: rgba(6, 32, 24, 0.08);
-  --border-strong: rgba(6, 32, 24, 0.15);
+  --sunken: #fff0a3;
+  --hover: #ffec8f;
+  --line: #e6dfba;
+  --input-line: #6b7288;
 
-  /* Text */
-  --text: #062018;
-  --text-muted: #4a5c56;
-  --text-dim: #8a9894;
+  --text: #0b1437;
+  --muted: #474d66;
 
-  /* Accent (Toxic Mint) */
-  --accent: #14d1c3;
-  --accent-strong: #0fb8ac;
-  --accent-bg: color-mix(in srgb, var(--accent) 12%, transparent);
-  --accent-border: color-mix(in srgb, var(--accent) 30%, transparent);
-  --accent-fg: #ffffff;
+  /* Only for deleting. */
+  --danger: #b3261e;
 
-  /* KeenSense brand mint (logo gradient) */
-  --keensense-mint-hi: #5eead4;
-  --keensense-mint-lo: #00ffa3;
-  --keensense-cyan: #14d1c3;
-  --keensense-cyan-strong: #0fb8ac;
+  --primary: #0b1437;
+  --primary-hover: #2a3568;
+  --on-primary: #ffdf1b;
 
-  /* Urgency accent — hot pink */
-  --hot: #ff2e88;
-  --hot-strong: #e01572;
-  --hot-bg: rgba(255, 46, 136, 0.1);
-  --hot-border: rgba(255, 46, 136, 0.28);
-
-  /* Semantic */
-  --green: #0fb8ac;
-  --green-strong: #14d1c3;
-  --green-bg: color-mix(in srgb, var(--green) 12%, transparent);
-  --green-border: color-mix(in srgb, var(--green) 25%, transparent);
-
-  /* Additional surface tier (for nested/stacked panels) */
-  --surface-2: #e7eeec;
-
-  /* List-tag accents — visually distinct categorical hues for user lists */
-  --tag-mint: #14d1c3;
-  --tag-hot: #ff2e88;
-  --tag-gold: #f5c518;
-  --tag-violet: #9b6bff;
-
-  /* Interaction & component tokens */
-  --hover: rgba(6, 32, 24, 0.04);
-  --input-bg: #ffffff;
-  --badge-neutral: rgba(6, 32, 24, 0.06);
-  --code-bg: rgba(6, 32, 24, 0.04);
-  --tgl-knob: #ffffff;
-
-  /* Shadow scale */
-  --shadow-sm: 0 1px 2px rgba(6, 32, 24, 0.06);
-  --shadow-md: 0 4px 14px rgba(6, 32, 24, 0.07);
-  --shadow-lg: 0 20px 60px rgba(6, 32, 24, 0.14);
-  --shadow-popup: 0 12px 40px rgba(6, 32, 24, 0.18), 0 2px 8px rgba(6, 32, 24, 0.08);
-
-  /* Typography */
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* Type scale */
-  --text-display: 28px;
-  --text-display-weight: 700;
-  --text-display-tracking: -0.025em;
-  --text-lg: 15px;
-  --text-md: 13px;
-  --text-body: 12px;
-  --text-sm: 11px;
-  --text-xs: 10px;
-
-  /* Radius scale */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius: 8px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;
-
-  /* Motion */
-  --motion-micro: 150ms;
-  --motion-enter: 180ms;
-  --motion-exit: 130ms;
-  --motion-expand: 220ms;
-  --ease-out: ease-out;
-  --ease-in: ease-in;
-  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
-  --press-scale: 0.97;
-
-  /* Noise overlay — applied on dark surfaces via body::before */
-  --noise-pattern: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  --shadow: 0 10px 30px rgb(6 11 31 / 22%);
 }
 
-/* Dark theme — applied when documentElement has data-theme="dark".
-   Set synchronously by applySystemTheme() on first paint (OS preference) or
-   by applyDisplaySettings() (user's forced theme). */
-:root[data-theme='dark'] {
-  --bg: #060b1f;
-  --surface: #0e1530;
-  --surface-raised: #151e3c;
-  --surface-overlay: #1a2446;
-  --border: rgba(94, 234, 212, 0.09);
-  --border-strong: rgba(94, 234, 212, 0.18);
-  --text: #e8fbf5;
-  --text-muted: #8fa3ad;
-  --text-dim: #5a6c79;
+:root[data-theme='dark'],
+:root[data-theme='dark'] .menu {
+  color-scheme: dark;
 
-  --accent: #5eead4;
-  --accent-strong: #14d1c3;
-  --accent-bg: color-mix(in srgb, var(--accent) 14%, transparent);
-  --accent-border: color-mix(in srgb, var(--accent) 32%, transparent);
-  --accent-fg: #062018;
+  --ground: #2b2b2b;
+  --surface: #363636;
+  --sunken: #3d3d3d;
+  --hover: #474747;
+  --line: #585858;
+  --input-line: #a3a3a3;
 
-  --hot: #ff2e88;
-  --hot-strong: #ff1f7a;
-  --hot-bg: rgba(255, 46, 136, 0.14);
-  --hot-border: rgba(255, 46, 136, 0.32);
+  --text: #f7f7f7;
+  --muted: #cfcfcf;
 
-  --green: #5eead4;
-  --green-strong: #14d1c3;
-  --green-bg: rgba(94, 234, 212, 0.12);
-  --green-border: rgba(94, 234, 212, 0.28);
+  --danger: #ffb3ab;
 
-  --surface-2: #1f2a4d;
+  --primary: #ffdf1b;
+  --primary-hover: #ffef8a;
+  --on-primary: #0b1437;
 
-  /* Tag hues lift slightly in dark for legibility on navy */
-  --tag-mint: #5eead4;
-  --tag-hot: #ff5ba0;
-  --tag-gold: #ffd84a;
-  --tag-violet: #b79bff;
-
-  --hover: rgba(255, 255, 255, 0.05);
-  --input-bg: rgba(15, 17, 21, 0.8);
-  --badge-neutral: rgba(30, 41, 59, 0.5);
-  --code-bg: rgba(0, 0, 0, 0.3);
-  --tgl-knob: #e8fbf5;
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.5);
-  --shadow-popup: 0 16px 50px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow: 0 10px 30px rgb(0 0 0 / 60%);
 }
 
-/* Base Formats */
+/* On yellow, mint and pink everything is ink, in the dark theme too. */
+.on-bright {
+  color-scheme: light;
+  color: var(--ink);
+
+  --surface: #ffffff;
+  --hover: rgb(11 20 55 / 12%);
+  --line: rgb(11 20 55 / 30%);
+  --input-line: var(--ink);
+
+  --text: var(--ink);
+  --muted: var(--ink);
+
+  --primary: var(--ink);
+  --primary-hover: #2a3568;
+  --on-primary: #ffffff;
+}
+
 * {
   box-sizing: border-box;
 }
 
-body {
-  font-family: var(--font-sans);
-  font-feature-settings: 'cv11', 'ss01', 'ss03';
-  color: var(--text);
-  background: var(--bg);
-  margin: 0;
-  -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
+::selection {
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
-/* Custom Scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--surface-raised);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
-}
-
-/* Focus Outlines for Accessibility */
-*:focus-visible {
-  outline: 2px solid var(--accent);
+:focus-visible {
+  outline: 2px solid var(--text);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
 }
 
-/* Global Buttons System */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
 button {
-  touch-action: manipulation;
+  cursor: pointer;
 }
 
-.btn {
+button:disabled {
+  cursor: default;
+}
+
+.icon {
+  flex: none;
+}
+
+.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: none;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.btn:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
-  color: var(--accent-fg);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
-  padding: 10px 16px;
-}
-
-.btn-primary:hover:not(:disabled) {
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 40%, transparent);
-  background: linear-gradient(135deg, var(--accent-strong) 0%, var(--accent) 100%);
-}
-
-.btn-secondary {
-  background: var(--badge-neutral);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  padding: 9px 15px;
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background: var(--accent-bg);
-  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-  color: var(--accent-strong);
-}
-
-.btn-ghost {
-  background: transparent;
-  color: var(--text-muted);
-  padding: 8px 12px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
+  transition: background 120ms var(--ease);
 }
 
-.btn-ghost:hover:not(:disabled) {
-  background: var(--hover);
+.button:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.button:disabled {
+  opacity: 0.55;
+}
+
+.button.is-secondary {
+  border-color: var(--input-line);
+  background: transparent;
   color: var(--text);
 }
 
-.btn-sm {
-  padding: 4px 8px;
+.button.is-secondary:hover:not(:disabled) {
+  background: var(--hover);
 }
 
-.btn-icon {
-  width: 32px;
-  height: 32px;
-  background: var(--hover);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
+.button.is-danger {
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--danger);
+}
+
+.button.is-danger:hover:not(:disabled) {
+  background: var(--danger);
+  color: var(--surface);
+}
+
+.button.is-small {
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  border-radius: var(--radius-sm);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
 }
 
-.btn-icon:hover:not(:disabled) {
-  background: var(--surface-raised);
-  border-color: var(--border-strong);
+.icon-button:hover:not(:disabled) {
+  background: var(--hover);
   color: var(--text);
 }
 
-.btn-icon--active {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  color: var(--accent-strong);
+.icon-button:disabled {
+  opacity: 0.45;
 }
 
-.btn-icon-danger:hover:not(:disabled) {
-  background: var(--hot-bg) !important;
-  color: var(--hot-strong) !important;
-  border-color: color-mix(in srgb, var(--hot-strong) 22%, transparent) !important;
-}
-
-/* Tabular numbers for price alignment */
-.current-price {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Respect reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
   }
 }

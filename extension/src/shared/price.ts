@@ -1,5 +1,5 @@
 import type { ProductObservation } from './observation';
-import type { StockStatus, TrackedProduct } from './types';
+import type { TrackedProduct } from './types';
 import { getRegistry } from './platforms';
 
 const CURRENCY_SYMBOLS: [string, string][] = [
@@ -57,8 +57,11 @@ export function parseMoney(text: string, context: MoneyContext = {}): ParsedMone
 
   if (!text) return { amount: null, currency };
 
+  // A dot or comma of the words around the amount: "Rs. 1,299", "S/. 149", "49.99 incl. VAT"
+  const withoutPunctuation = text.replace(/(?<=[\p{L}/])[.,]|[.,](?!\s*\d)/gu, '');
+
   // Remove currency symbols/letters, whitespace variants, and trim
-  let cleaned = text.replace(/[^\d.,\s\u00a0]/g, '').trim();
+  let cleaned = withoutPunctuation.replace(/[^\d.,\s\u00a0]/g, '').trim();
   if (!cleaned) return { amount: null, currency };
 
   // Normalize whitespace/non-breaking spaces used as thousand separators (1 234,56)
@@ -118,7 +121,11 @@ export function parsePrice(text: string): number | null {
 }
 
 /** The amount that tracking `observation` saves. */
-export function observedAmount({ price }: ProductObservation): number | null {
+export function observedAmount({
+  price,
+}: {
+  price: Pick<ProductObservation['price'], 'text' | 'currency'>;
+}): number | null {
   return parseMoney(price.text ?? '', { isoCurrency: price.currency }).amount;
 }
 
@@ -187,6 +194,17 @@ const KR_LOCALE_ISO: Record<string, string> = {
   da: 'DKK',
 };
 
+const ISO_CODES = new Set(Intl.supportedValuesOf('currency'));
+
+/** The code next to an amount. In capitals only: "Try 3 months" is not about Turkish lira. */
+function findIsoCode(text: string): string | null {
+  const byAmount = /(?<![A-Za-z])([A-Z]{3})(?=\s*\d)|(?<=\d\s*)([A-Z]{3})(?![A-Za-z])/g;
+  for (const [, before, after] of text.matchAll(byAmount)) {
+    if (ISO_CODES.has(before ?? after)) return before ?? after;
+  }
+  return null;
+}
+
 function readPageLocale(doc: Document | null): string | null {
   if (!doc) return null;
   const langAttr = doc.documentElement.getAttribute('lang');
@@ -200,13 +218,13 @@ function normalizeLocale(locale: string): string {
 }
 
 /**
- * Infer ISO 4217 currency code from a price-text symbol plus page locale.
+ * Infer ISO 4217 currency code from a price-text symbol plus page locale, or from the code itself.
  *
  * Unambiguous symbols (€, £, ₹, etc.) return directly. Ambiguous ones
  * ($, ¥, kr) consult `html[lang]` / `og:locale` for disambiguation; fall back
  * to the most common interpretation ($→USD, ¥→JPY) when locale absent.
  *
- * Returns `null` when no symbol matched AND no locale signal could resolve.
+ * Returns `null` when no symbol or code matched AND no locale signal could resolve.
  * Use this when an extractor returns `currency: null` — distinct from
  * `extractCurrency` which returns the literal symbol string for display.
  */
@@ -235,6 +253,9 @@ export function inferIsoCurrency(priceText: string, doc: Document | null): strin
     return 'JPY';
   }
 
+  const isoCode = findIsoCode(priceText);
+  if (isoCode) return isoCode;
+
   if (/\bkr\b/i.test(priceText)) {
     if (localeLang && KR_LOCALE_ISO[localeLang]) return KR_LOCALE_ISO[localeLang];
     return null;
@@ -243,22 +264,62 @@ export function inferIsoCurrency(priceText: string, doc: Document | null): strin
   return null;
 }
 
-export function formatPrice(price: number, currency: string): string {
-  return `${currency}${price.toFixed(2)}`;
+/** One name for a currency that is saved as a sign or as a code. */
+export function currencyCode(currency: string): string {
+  return inferIsoCurrency(currency, null) ?? currency;
 }
 
-export function formatPriceOrStatus(
-  price: number | null,
-  currency: string | null,
-  stock?: StockStatus
-): string {
-  if (price !== null && currency !== null) {
-    return formatPrice(price, currency);
+/**
+ * Whether amounts in the two cannot be compared. Only when that is sure: a shop may write "$" for
+ * its own dollar, and `extractCurrency` returns "$" for a text without a currency.
+ */
+export function isOtherCurrency(a: string | null, b: string | null): boolean {
+  if (!a || !b || a === '$' || b === '$') return false;
+  return narrowSign(a) !== narrowSign(b);
+}
+
+/** "$" for every dollar, "¥" for yen and yuan. */
+function narrowSign(currency: string): string {
+  const code = currencyCode(currency);
+  if (!/^[A-Z]{3}$/.test(code)) return code;
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: code,
+    currencyDisplay: 'narrowSymbol',
+  })
+    .formatToParts(0)
+    .find((part) => part.type === 'currency')!.value;
+}
+
+const currencyFormats = new Map<string, Intl.NumberFormat>();
+
+/** Making one takes far longer than using it, and a page may show hundreds of prices. */
+function currencyFormat(currency: string): Intl.NumberFormat {
+  let format = currencyFormats.get(currency);
+  if (!format) {
+    format = new Intl.NumberFormat('en-US', { style: 'currency', currency });
+    currencyFormats.set(currency, format);
   }
-  if (stock === 'out_of_stock') return 'Out of Stock';
-  if (stock === 'discontinued') return 'Discontinued';
-  if (stock === 'back_order') return 'Back Order';
-  return 'Awaiting price';
+  return format;
+}
+
+export function formatPrice(price: number, currency: string): string {
+  const isIsoCode = /^[A-Z]{3}$/.test(currency);
+  if (isIsoCode) {
+    return currencyFormat(currency).format(price);
+  }
+  const iso = UNAMBIGUOUS_SYMBOL_ISO.find(([symbol]) => symbol === currency)?.[1];
+  // "¥" is yen or yuan: only yuan has a fractional part.
+  const digits = currency === '¥' ? (Number.isInteger(price) ? 0 : 2) : fractionDigits(iso);
+  const amount = price.toLocaleString('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+  return `${currency}${amount}`;
+}
+
+function fractionDigits(currency = 'USD'): number {
+  return currencyFormat(currency).resolvedOptions().maximumFractionDigits!;
 }
 
 export function groupByDomain(prods: TrackedProduct[]): Map<string, TrackedProduct[]> {

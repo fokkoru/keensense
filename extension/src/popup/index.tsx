@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { App } from './App';
-import { applySystemTheme, watchSystemTheme } from '../shared/theme-mode';
+import { applyTheme, watchSystemTheme } from '../shared/theme-mode';
 
-applySystemTheme();
+applyTheme();
 render(<App />, document.getElementById('app')!);
 watchSystemTheme();

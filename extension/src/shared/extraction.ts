@@ -954,7 +954,7 @@ function isProductItemtype(itemtype: string | null): boolean {
 // matching unrelated titles in the disambiguation tie-break.
 const MIN_NAME_MATCH_LENGTH = 8;
 
-function isNameTitleMatch(name: string, title: string): boolean {
+export function isNameTitleMatch(name: string, title: string): boolean {
   const a = normaliseValue(name);
   const b = normaliseValue(title);
   // "Hat | Shop" is about the hat.

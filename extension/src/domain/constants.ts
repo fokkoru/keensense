@@ -15,16 +15,10 @@ export const FETCH_BLOCKED_TTL_MS = 24 * 60 * 60 * 1000;
 export const REQUIRES_JS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Price intelligence
-export const TREND_UP_PCT = 2;
-export const TREND_DOWN_PCT = -2;
 export const PRICE_EPSILON = 0.01;
 export const DYNAMIC_PRICING_VOLATILITY_PCT = 15;
 export const PRE_SALE_INFLATION_PCT = 10;
-export const NEAR_HISTORIC_LOW_PCT = 5;
-export const ABOVE_AVERAGE_PCT = 10;
-export const MIN_OBSERVATIONS_FOR_HISTORIC_LOW = 7;
 export const MIN_OBSERVATIONS_FOR_AVG_FLAGS = 3;
-export const TREND_WINDOW_MAX = 5;
 
 // Drops beyond this are treated as parse/data errors, not real discounts.
 // Separator-shift / 1000x parse errors yield ≥99% drops (e.g. 1427.59 → 1.43, 623.99 → 1.44).

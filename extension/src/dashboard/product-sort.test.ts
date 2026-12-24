@@ -35,6 +35,17 @@ describe('sortProducts', () => {
       const result = sortProducts([d, b, a, c], 'drop');
       expect(result.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd']);
     });
+
+    it('does not put a price that is no longer checked on top', () => {
+      const gone = makeProduct({
+        id: 'gone',
+        originalPrice: 100,
+        currentPrice: 10,
+        pausedReason: 'page_not_found',
+      });
+      const same = makeProduct({ id: 'same', originalPrice: 100, currentPrice: 100 });
+      expect(sortProducts([gone, same], 'drop').map((p) => p.id)).toEqual(['same', 'gone']);
+    });
   });
 
   describe('alpha', () => {
@@ -57,6 +68,25 @@ describe('sortProducts', () => {
     });
   });
 
+  it('keeps currencies apart: an amount in one says nothing about an amount in another', () => {
+    const products = [
+      makeProduct({ id: 'usd', currentPrice: 99, currency: 'USD' }),
+      makeProduct({ id: 'jpy', currentPrice: 150, currency: 'JPY' }),
+      makeProduct({ id: 'usd2', currentPrice: 20, currency: 'USD' }),
+    ];
+    const order = (sort: 'cheap' | 'expensive') => sortProducts(products, sort).map((p) => p.id);
+    expect(order('cheap')).toEqual(['jpy', 'usd2', 'usd']);
+    expect(order('expensive')).toEqual(['jpy', 'usd', 'usd2']);
+  });
+
+  it('compares amounts whose currency is written as a sign and as a code', () => {
+    const products = [
+      makeProduct({ id: 'sign', currentPrice: 100, currency: '€' }),
+      makeProduct({ id: 'code', currentPrice: 10, currency: 'EUR' }),
+    ];
+    expect(sortProducts(products, 'cheap').map((p) => p.id)).toEqual(['code', 'sign']);
+  });
+
   describe('expensive', () => {
     it('orders priciest first, missing prices last', () => {
       const a = makeProduct({ id: 'a', currentPrice: 50 });
@@ -68,10 +98,10 @@ describe('sortProducts', () => {
   });
 
   describe('recent', () => {
-    it('orders most recently checked first', () => {
-      const a = makeProduct({ id: 'a', lastCheckedAt: 1000 });
-      const b = makeProduct({ id: 'b', lastCheckedAt: 3000 });
-      const c = makeProduct({ id: 'c', lastCheckedAt: 2000 });
+    it('orders the last added first', () => {
+      const a = makeProduct({ id: 'a', createdAt: 1000 });
+      const b = makeProduct({ id: 'b', createdAt: 3000 });
+      const c = makeProduct({ id: 'c', createdAt: 2000 });
       const result = sortProducts([a, b, c], 'recent');
       expect(result.map((p) => p.id)).toEqual(['b', 'c', 'a']);
     });

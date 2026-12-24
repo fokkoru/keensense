@@ -1,8 +1,11 @@
 import type { TrackedProduct, StockStatus } from '../shared/types';
 import type { ProductObservation } from '../shared/observation';
 import { classifyText } from '../shared/availability';
-import { observedAmount, extractCurrency, normalizeUrl } from '../shared/price';
+import { isNameTitleMatch } from '../shared/extraction';
+import { observedAmount, extractCurrency, isOtherCurrency, normalizeUrl } from '../shared/price';
 import { detectCountryFromUrl } from '../shared/country-detector';
+import { isAvailable } from './predicates';
+import { MAX_PRICE_HISTORY, MAX_STOCK_HISTORY } from './constants';
 
 export type UpsertMode = 'priced' | 'availability';
 
@@ -32,18 +35,6 @@ export function buildVariantKey(attrs: Record<string, string> | undefined): stri
     .join('&');
 }
 
-function identityKey(
-  url: string,
-  variantId?: string | null,
-  attrs?: Record<string, string>
-): string {
-  const baseUrl = normalizeUrl(url).split('?')[0];
-  if (variantId) return `${baseUrl}#v=${variantId}`;
-  const hash = buildVariantKey(attrs);
-  if (hash) return `${baseUrl}#va=${hash}`;
-  return normalizeUrl(url);
-}
-
 /**
  * Effective stock status for the product. High-confidence variant signals trump text.
  */
@@ -55,6 +46,67 @@ export function deriveEffectiveStock(obs: ProductObservation, mode: UpsertMode):
   return mode === 'availability' ? 'out_of_stock' : 'unknown';
 }
 
+type Identity = Pick<TrackedProduct, 'url' | 'title' | 'variantId' | 'variantAttributes'>;
+
+function isSame(a: Identity, b: Identity): boolean {
+  const [pageA, pageB] = [normalizeUrl(a.url), normalizeUrl(b.url)];
+  if (pageA.split('?')[0] !== pageB.split('?')[0]) return false;
+  if (a.variantId && b.variantId) return a.variantId === b.variantId;
+
+  // Without two IDs the options decide: the platform reader may have learned to tell the ID since.
+  const options = buildVariantKey(a.variantAttributes);
+  if (options !== buildVariantKey(b.variantAttributes)) return false;
+  if (!options) return pageA === pageB && !a.variantId && !b.variantId;
+  // The query may name the option, but in some shops it names the product. Titles are compared
+  // loosely: the popup takes the name in the page's data, the picker the page title.
+  return (
+    pageA === pageB || isNameTitleMatch(a.title, b.title) || isNameTitleMatch(b.title, a.title)
+  );
+}
+
+/** The product, of the same variant, that the observation is about. */
+export function findTracked(
+  { url, title, variant }: Pick<ProductObservation, 'url' | 'title' | 'variant'>,
+  products: TrackedProduct[]
+): TrackedProduct | undefined {
+  return findSame(
+    {
+      url,
+      title: title ?? '',
+      variantId: variant.id ?? undefined,
+      variantAttributes: variant.attributes,
+    },
+    products
+  );
+}
+
+/** The product of the same page and variant. */
+export function findSame(wanted: Identity, products: TrackedProduct[]): TrackedProduct | undefined {
+  const same = products.filter((product) => isSame(product, wanted));
+  return same.find((product) => !product.variantId === !wanted.variantId) ?? same[0];
+}
+
+/** `current` with the history and the starting price of the same product when it was tracked before. */
+export function joinPast(current: TrackedProduct, past: TrackedProduct): TrackedProduct {
+  if (isOtherCurrency(current.currency, past.currency)) return current;
+  const [older, newer] = past.createdAt <= current.createdAt ? [past, current] : [current, past];
+  return {
+    ...current,
+    createdAt: older.createdAt,
+    // Tracked for its stock only, it has no price that this could be compared with.
+    originalPrice:
+      current.currentPrice === null ? null : (older.originalPrice ?? newer.originalPrice),
+    priceHistory: joinHistory(past.priceHistory, current.priceHistory).slice(-MAX_PRICE_HISTORY),
+    stockHistory: joinHistory(past.stockHistory, current.stockHistory).slice(-MAX_STOCK_HISTORY),
+  };
+}
+
+/** An undo that runs twice joins the same entries again, so each time is kept once. */
+function joinHistory<T extends { timestamp: number }>(past: T[] = [], current: T[] = []): T[] {
+  const byTime = new Map([...past, ...current].map((entry) => [entry.timestamp, entry]));
+  return [...byTime.values()].sort((a, b) => a.timestamp - b.timestamp);
+}
+
 export function upsertTrackedProduct(
   observation: ProductObservation,
   products: TrackedProduct[],
@@ -63,20 +115,7 @@ export function upsertTrackedProduct(
   idFactory: () => string
 ): TrackProductOutcome {
   const normalizedUrl = normalizeUrl(observation.url);
-  const attrs =
-    Object.keys(observation.variant.attributes).length > 0
-      ? observation.variant.attributes
-      : undefined;
-  const newKey = identityKey(normalizedUrl, observation.variant.id ?? null, attrs);
-  const existing =
-    products.find((p) => identityKey(p.url, p.variantId, p.variantAttributes) === newKey) ??
-    // Saved before the platform reader could tell the variant ID
-    products.find(
-      (p) =>
-        attrs &&
-        !p.variantId &&
-        identityKey(p.url, null, p.variantAttributes) === identityKey(normalizedUrl, null, attrs)
-    );
+  const existing = findTracked(observation, products);
 
   if (existing) {
     if (ctx.mode === 'availability') {
@@ -112,11 +151,29 @@ function applyPricedUpdate(
   if (obs.price.selector) existing.selector = obs.price.selector;
   else delete existing.selector;
   existing.title = obs.title || existing.title;
+  if (isOtherCurrency(existing.currency, currency)) {
+    existing.originalPrice = null;
+    existing.priceHistory = [];
+    existing.createdAt = now;
+    delete existing.targetPrice;
+  }
+  existing.originalPrice ??= price;
   existing.currentPrice = price;
+  delete existing.trackingMode;
   if (currency) existing.currency = currency;
   existing.priceHistory.push({ price, timestamp: now });
   existing.consecutiveErrors = 0;
   existing.status = 'active';
+  // The page is open in front of the user, so it is neither gone nor, unless it says so, discontinued.
+  const stock = deriveEffectiveStock(obs, 'priced');
+  if (stock !== 'unknown' || existing.currentStock === 'discontinued') {
+    if (stock !== existing.currentStock) {
+      existing.currentStock = stock;
+      existing.stockHistory = [...(existing.stockHistory ?? []), { status: stock, timestamp: now }];
+      existing.lastStockChangedAt = now;
+    }
+  }
+  if (existing.pausedReason !== 'user' && stock !== 'discontinued') delete existing.pausedReason;
   delete existing.errorMessage;
   delete existing.priceMissingReason;
   existing.lastCheckedAt = now;
@@ -136,6 +193,10 @@ function applyPricedUpdate(
   // Persist a newly observed availability selector, but never delete it on a
   // transient miss — it is the only CSS re-check path for CSS-only stock sites.
   if (obs.availability.selector) existing.availabilitySelector = obs.availability.selector;
+  if (obs.targetPrice != null) existing.targetPrice = obs.targetPrice;
+  if (obs.targetPrice != null || isAvailable(existing.currentStock)) {
+    delete existing.isTargetUnreported;
+  }
   return existing;
 }
 

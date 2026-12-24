@@ -1,3 +1,5 @@
+import { resumed } from '../domain/product-status';
+import { findSame, joinPast } from '../domain/upsert-product';
 import { MSG } from './messages';
 import type {
   CatalogSnapshot,
@@ -29,13 +31,9 @@ const CATALOG_STORAGE_KEYS: (keyof StorageData)[] = [
   'enrichment',
   'productMeta',
   'storeProfiles',
-  'llmSettings',
   'storeAnalysisPending',
   'activeChecks',
   'settings',
-  'recipes',
-  'pendingTabChecks',
-  'llmTokenUsage',
 ];
 
 async function setWithGuard(items: Record<string, unknown>): Promise<void> {
@@ -69,20 +67,8 @@ export async function getProducts(): Promise<TrackedProduct[]> {
   return data.products ?? [];
 }
 
-export async function saveProducts(products: TrackedProduct[]): Promise<void> {
-  return withStorageLock(() => saveProductsUnlocked(products));
-}
-
 async function saveProductsUnlocked(products: TrackedProduct[]): Promise<void> {
   await setWithGuard({ products });
-}
-
-export async function addProduct(product: TrackedProduct): Promise<void> {
-  return withStorageLock(async () => {
-    const products = await getProducts();
-    products.push(product);
-    await saveProductsUnlocked(products);
-  });
 }
 
 export async function getProductLists(): Promise<ProductList[]> {
@@ -90,26 +76,57 @@ export async function getProductLists(): Promise<ProductList[]> {
   return data.productLists ?? [];
 }
 
-export async function saveProductLists(lists: ProductList[]): Promise<void> {
-  return withStorageLock(() => saveProductListsUnlocked(lists));
-}
-
 async function saveProductListsUnlocked(lists: ProductList[]): Promise<void> {
   await setWithGuard({ productLists: lists });
 }
 
-export async function addProductList(list: ProductList): Promise<void> {
+export async function addProductList(list: ProductList, position = Infinity): Promise<void> {
   return withStorageLock(async () => {
-    const lists = await getProductLists();
-    lists.push(list);
+    const [lists, products] = await Promise.all([getProductLists(), getProducts()]);
+    if (lists.some((l) => l.id === list.id)) return;
+    // A list put back by an undo may name products deleted since.
+    const productIds = list.productIds.filter((id) => products.some((p) => p.id === id));
+    lists.splice(position, 0, { ...list, productIds });
     await saveProductListsUnlocked(lists);
   });
 }
 
-export async function removeProductList(id: string): Promise<void> {
+export async function setListMembership(
+  listId: string,
+  productIds: string[],
+  isMember: boolean
+): Promise<void> {
+  return withStorageLock(async () => {
+    const [lists, products] = await Promise.all([getProductLists(), getProducts()]);
+    const list = lists.find((l) => l.id === listId);
+    if (!list) return;
+    const others = list.productIds.filter((id) => !productIds.includes(id));
+    const stored = productIds.filter((id) => products.some((p) => p.id === id));
+    list.productIds = isMember ? [...others, ...stored] : others;
+    list.updatedAt = Date.now();
+    await saveProductListsUnlocked(lists);
+  });
+}
+
+export async function moveProductList(id: string, offset: -1 | 1): Promise<void> {
   return withStorageLock(async () => {
     const lists = await getProductLists();
+    const from = lists.findIndex((l) => l.id === id);
+    const to = from + offset;
+    if (from === -1 || to < 0 || to >= lists.length) return;
+    [lists[from], lists[to]] = [lists[to], lists[from]];
+    await saveProductListsUnlocked(lists);
+  });
+}
+
+/** Returns the list as it was stored, or null when it was already gone. */
+export async function removeProductList(id: string): Promise<ProductList | null> {
+  return withStorageLock(async () => {
+    const lists = await getProductLists();
+    const removed = lists.find((l) => l.id === id);
+    if (!removed) return null;
     await saveProductListsUnlocked(lists.filter((l) => l.id !== id));
+    return removed;
   });
 }
 
@@ -124,21 +141,34 @@ export async function updateProductList(id: string, updates: Partial<ProductList
   });
 }
 
-export async function removeProduct(id: string): Promise<void> {
+/** Everything `removeProduct` deleted: what `restoreProduct` needs to put it back. */
+export interface RemovedProduct {
+  product: TrackedProduct;
+  index: number;
+  listIds: string[];
+  enrichment?: ProductEnrichment;
+  meta?: ProductMeta;
+  recipe?: ExtractionRecipe;
+  checkLog?: CheckLogEntry[];
+}
+
+export async function removeProduct(id: string): Promise<RemovedProduct | null> {
   return withStorageLock(() => removeProductUnlocked(id));
 }
 
-async function removeProductUnlocked(id: string): Promise<void> {
+async function removeProductUnlocked(id: string): Promise<RemovedProduct | null> {
   const data = await chrome.storage.local.get([
     'products',
     'productLists',
     'enrichment',
     'productMeta',
     'recipes',
+    'activeChecks',
+    checkLogKey(id),
   ]);
-  const products = ((data.products as TrackedProduct[] | undefined) ?? []).filter(
-    (p) => p.id !== id
-  );
+  const all = (data.products as TrackedProduct[] | undefined) ?? [];
+  const index = all.findIndex((p) => p.id === id);
+  const products = all.filter((p) => p.id !== id);
 
   const lists = (data.productLists as ProductList[] | undefined) ?? [];
   const nextLists = lists.map((list) =>
@@ -154,6 +184,18 @@ async function removeProductUnlocked(id: string): Promise<void> {
   const enrichment = {
     ...((data.enrichment as Record<string, ProductEnrichment> | undefined) ?? {}),
   };
+  const removed: RemovedProduct | null =
+    index === -1
+      ? null
+      : {
+          product: all[index],
+          index,
+          listIds: lists.filter((list) => list.productIds.includes(id)).map((list) => list.id),
+          enrichment: enrichment[id],
+          meta: (data.productMeta as Record<string, ProductMeta> | undefined)?.[id],
+          recipe: (data.recipes as Record<string, ExtractionRecipe> | undefined)?.[id],
+          checkLog: data[checkLogKey(id)] as CheckLogEntry[] | undefined,
+        };
   delete enrichment[id];
 
   const productMeta = {
@@ -166,25 +208,134 @@ async function removeProductUnlocked(id: string): Promise<void> {
   };
   delete recipes[id];
 
+  const activeChecks = {
+    ...((data.activeChecks as Record<string, ActiveCheckEntry> | undefined) ?? {}),
+  };
+  const isBeingChecked = id in activeChecks;
+  delete activeChecks[id];
+
   await setWithGuard({
     products,
     productLists: nextLists,
     enrichment,
     productMeta,
     recipes,
+    ...(isBeingChecked && { activeChecks }),
   });
   await removeWithGuard(checkLogKey(id));
+  return removed;
+}
+
+/**
+ * Puts a deleted product back. If it was tracked again since, the new entry stays and only gets the
+ * past of the deleted one. Everything is in one write, so when that fails nothing has changed.
+ * Returns the ID that the product has now.
+ */
+export async function restoreProduct(removed: RemovedProduct): Promise<string> {
+  const { product, index, listIds, enrichment, meta, recipe, checkLog } = removed;
+  return withStorageLock(async () => {
+    const data = (await chrome.storage.local.get([
+      'products',
+      'productLists',
+      'enrichment',
+      'productMeta',
+      'recipes',
+    ])) as Partial<StorageData>;
+    const products = data.products ?? [];
+    if (products.some((p) => p.id === product.id)) return product.id;
+
+    const again = findSame(product, products);
+    const { id } = again ?? product;
+    const productLists = (data.productLists ?? []).map((list) =>
+      listIds.includes(list.id) && !list.productIds.includes(id)
+        ? { ...list, productIds: [...list.productIds, id], updatedAt: Date.now() }
+        : list
+    );
+    if (again) {
+      await setWithGuard({
+        products: products.map((p) => (p === again ? joinPast(again, product) : p)),
+        productLists,
+      });
+      return id;
+    }
+
+    await setWithGuard({
+      products: [...products.slice(0, index), product, ...products.slice(index)],
+      productLists,
+      ...(enrichment && { enrichment: { ...data.enrichment, [id]: enrichment } }),
+      ...(meta && { productMeta: { ...data.productMeta, [id]: meta } }),
+      ...(recipe && { recipes: { ...data.recipes, [id]: recipe } }),
+      ...(checkLog && { [checkLogKey(id)]: checkLog }),
+    });
+    return id;
+  });
+}
+
+/**
+ * Pauses every product that is not paused, or resumes those the user paused. A product paused
+ * because its page is gone or it is discontinued keeps that reason. `ids` limits it to those.
+ */
+export async function setPausedByUser(paused: boolean, ids?: string[]): Promise<void> {
+  return withStorageLock(async () => {
+    const products = await getProducts();
+    await saveProductsUnlocked(
+      products.map((p) => {
+        if (ids && !ids.includes(p.id)) return p;
+        if (paused) return p.pausedReason ? p : { ...p, pausedReason: 'user' };
+        return p.pausedReason === 'user' ? resumed(p) : p;
+      })
+    );
+  });
+}
+
+/** Keeps the current price, and the price at the start that every drop is counted from. */
+export async function clearPriceHistory(): Promise<void> {
+  return withStorageLock(async () => {
+    const products = await getProducts();
+    await saveProductsUnlocked(
+      products.map((p) => ({ ...p, priceHistory: p.priceHistory.slice(-1) }))
+    );
+  });
 }
 
 export async function updateProduct(id: string, updates: Partial<TrackedProduct>): Promise<void> {
+  await changeProduct(id, (stored) => ({ ...stored, ...updates }));
+}
+
+/** `undefined` for any drop. A target that was reached but not reported yet was the old one. */
+export async function setTargetPrice(id: string, target: number | undefined): Promise<void> {
+  await updateProduct(id, { targetPrice: target, isTargetUnreported: undefined });
+}
+
+/** Reads and saves all products under one lock. `change` works on the array it gets. */
+export async function changeProducts<T>(change: (products: TrackedProduct[]) => T): Promise<T> {
+  return withStorageLock(async () => {
+    const products = await getProducts();
+    const result = change(products);
+    await saveProductsUnlocked(products);
+    return result;
+  });
+}
+
+/** Returns the saved product, or null when it is no longer tracked. */
+export async function changeProduct(
+  id: string,
+  change: (stored: TrackedProduct) => TrackedProduct
+): Promise<TrackedProduct | null> {
   return withStorageLock(async () => {
     const products = await getProducts();
     const idx = products.findIndex((p) => p.id === id);
-    if (idx !== -1) {
-      products[idx] = { ...products[idx], ...updates };
-      await saveProductsUnlocked(products);
-    }
+    if (idx === -1) return null;
+    products[idx] = change(products[idx]);
+    await saveProductsUnlocked(products);
+    return products[idx];
   });
+}
+
+/** False for a deleted product and, given `checkedAt`, for one picked or checked again since. */
+async function isStillStored(productId: string, checkedAt?: number): Promise<boolean> {
+  const product = (await getProducts()).find((p) => p.id === productId);
+  return !!product && (checkedAt === undefined || product.lastCheckedAt === checkedAt);
 }
 
 export function checkLogKey(productId: string): string {
@@ -234,21 +385,16 @@ export async function finalizeCheckLog(
 ): Promise<void> {
   return withStorageLock(async () => {
     const key = checkLogKey(productId);
-    const [logData, activeData] = await Promise.all([
+    const [logData, { activeChecks = {}, products = [] }] = await Promise.all([
       chrome.storage.local.get<Record<string, CheckLogEntry[]>>(key),
-      chrome.storage.local.get<StorageData>('activeChecks'),
+      chrome.storage.local.get<StorageData>(['activeChecks', 'products']),
     ]);
+    delete activeChecks[productId];
 
-    const logs: CheckLogEntry[] = logData[key] ?? [];
-    logs.push(finalEntry);
-    if (logs.length > MAX_LOGS_PER_PRODUCT) {
-      logs.splice(0, logs.length - MAX_LOGS_PER_PRODUCT);
-    }
-
-    const active: Record<string, ActiveCheckEntry> = activeData.activeChecks ?? {};
-    delete active[productId];
-
-    await setWithGuard({ [key]: logs, activeChecks: active });
+    // Nothing would ever remove the log of a product that was deleted during its check.
+    const isTracked = products.some((p) => p.id === productId);
+    const logs = [...(logData[key] ?? []), finalEntry].slice(-MAX_LOGS_PER_PRODUCT);
+    await setWithGuard({ activeChecks, ...(isTracked && { [key]: logs }) });
   });
 }
 
@@ -270,12 +416,13 @@ export async function clearActiveCheck(productId: string): Promise<void> {
 
 export async function recoverStaleActiveChecks(): Promise<void> {
   return withStorageLock(async () => {
-    const data = await chrome.storage.local.get<StorageData>('activeChecks');
+    const data = await chrome.storage.local.get<StorageData>(['activeChecks', 'products']);
     const active: Record<string, ActiveCheckEntry> = data.activeChecks ?? {};
     if (Object.keys(active).length === 0) return;
 
     const writes: Record<string, unknown> = {};
     for (const [productId, entry] of Object.entries(active)) {
+      if (!data.products?.some((p) => p.id === productId)) continue;
       const key = checkLogKey(productId);
       const logData = await chrome.storage.local.get<Record<string, CheckLogEntry[]>>(key);
       const logs: CheckLogEntry[] = logData[key] ?? [];
@@ -407,6 +554,8 @@ export async function resetSettings(): Promise<void> {
 }
 
 // --- Recipes ---
+// `checkedAt` of the save functions below is the `lastCheckedAt` that the product had when the value
+// was found. The value is dropped if the product was deleted, picked or checked again since.
 
 export async function getRecipes(): Promise<Record<string, ExtractionRecipe>> {
   const data = await chrome.storage.local.get<StorageData>('recipes');
@@ -418,8 +567,13 @@ export async function getRecipe(productId: string): Promise<ExtractionRecipe | n
   return recipes[productId] ?? null;
 }
 
-export async function saveRecipe(productId: string, recipe: ExtractionRecipe): Promise<void> {
+export async function saveRecipe(
+  productId: string,
+  recipe: ExtractionRecipe,
+  checkedAt?: number
+): Promise<void> {
   return withStorageLock(async () => {
+    if (!(await isStillStored(productId, checkedAt))) return;
     const recipes = await getRecipes();
     recipes[productId] = recipe;
     await setWithGuard({ recipes });
@@ -449,9 +603,11 @@ export async function getEnrichment(productId: string): Promise<ProductEnrichmen
 
 export async function saveEnrichment(
   productId: string,
-  enrichment: ProductEnrichment
+  enrichment: ProductEnrichment,
+  checkedAt?: number
 ): Promise<void> {
   return withStorageLock(async () => {
+    if (!(await isStillStored(productId, checkedAt))) return;
     const data = await chrome.storage.local.get<StorageData>('enrichment');
     const all = data.enrichment ?? {};
     all[productId] = enrichment;
@@ -530,13 +686,9 @@ export async function getCatalogSnapshot(): Promise<CatalogSnapshot> {
     enrichments: data.enrichment ?? {},
     productMetas: data.productMeta ?? {},
     storeProfiles: data.storeProfiles ?? {},
-    llmSettings: { ...DEFAULT_LLM_SETTINGS, ...data.llmSettings },
     storeAnalysisPending: data.storeAnalysisPending ?? {},
     activeChecks: freshActiveChecks,
     settings: { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) },
-    recipes: data.recipes ?? {},
-    pendingTabChecks: data.pendingTabChecks ?? [],
-    llmTokenUsage: data.llmTokenUsage ?? null,
   };
 }
 
@@ -559,8 +711,13 @@ export async function getProductMeta(productId: string): Promise<ProductMeta | n
   return all[productId] ?? null;
 }
 
-export async function saveProductMeta(productId: string, meta: ProductMeta): Promise<void> {
+export async function saveProductMeta(
+  productId: string,
+  meta: ProductMeta,
+  checkedAt?: number
+): Promise<void> {
   return withStorageLock(async () => {
+    if (!(await isStillStored(productId, checkedAt))) return;
     const all = await getAllProductMeta();
     all[productId] = { ...all[productId], ...meta };
     await setWithGuard({ productMeta: all });
@@ -579,11 +736,15 @@ export async function getStoreProfile(domain: string): Promise<StoreProfile | nu
   return profiles[domain] ?? null;
 }
 
-export async function saveStoreProfile(domain: string, profile: StoreProfile): Promise<void> {
+/** `change` gets the stored profile, or null for a new store. It returns null to save nothing. */
+export async function changeStoreProfile(
+  domain: string,
+  change: (stored: StoreProfile | null) => StoreProfile | null
+): Promise<void> {
   return withStorageLock(async () => {
     const profiles = await getStoreProfiles();
-    profiles[domain] = profile;
-    await setWithGuard({ storeProfiles: profiles });
+    const changed = change(profiles[domain] ?? null);
+    if (changed) await setWithGuard({ storeProfiles: { ...profiles, [domain]: changed } });
   });
 }
 

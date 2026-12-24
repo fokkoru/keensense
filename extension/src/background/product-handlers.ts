@@ -6,8 +6,7 @@ import type {
 } from '../shared/messages';
 import type { ProductObservation } from '../shared/observation';
 import type { TrackedProduct, SiteTechnicalProfile } from '../shared/types';
-import { PERMISSION_REQUIRED_ERROR } from '../shared/types';
-import { transitionProductState } from '../domain/product-status';
+import { permissionBlocked } from '../domain/product-status';
 import { FETCH_BLOCKED_TTL_MS } from '../domain/constants';
 import {
   upsertTrackedProduct,
@@ -15,18 +14,17 @@ import {
   type UpsertMode,
 } from '../domain/upsert-product';
 import {
-  getProducts,
-  saveProducts,
-  addProduct,
+  changeProduct,
+  changeProducts,
   updateProduct,
   getStoreProfile,
   setStoreAnalysisPending,
   getLlmSettings,
   saveEnrichment,
-  getProductLists,
-  updateProductList,
+  setListMembership,
   finalizeCheckLog,
   permissionBlockedLogEntry,
+  removeRecipe,
 } from '../shared/storage';
 import { formatPrice, extractDomain } from '../shared/price';
 import { findPlatform, getConstraints } from '../shared/platforms';
@@ -229,99 +227,82 @@ async function runUpdatePricedFollowups(
   }
 }
 
-async function persistOutcome(
-  outcome: Extract<TrackProductOutcome, { kind: 'created' | 'updated' }>,
-  products: TrackedProduct[]
-): Promise<void> {
-  if (outcome.kind === 'created') {
-    await addProduct(outcome.product);
-  } else {
-    await saveProducts(products);
-  }
+function saveObservation(
+  observation: ProductObservation,
+  mode: UpsertMode
+): Promise<TrackProductOutcome> {
+  return changeProducts((products) => {
+    const outcome = upsertTrackedProduct(observation, products, { mode }, Date.now(), () =>
+      crypto.randomUUID()
+    );
+    if (outcome.kind === 'created') products.push(outcome.product);
+    return outcome;
+  });
+}
+
+/** Checks skip a product without site access, so nothing else would tell the user about it. */
+async function markIfBlocked(product: TrackedProduct): Promise<boolean> {
+  if (await hasHostPermission(product.url)) return false;
+  await changeProduct(product.id, permissionBlocked);
+  await finalizeCheckLog(
+    product.id,
+    permissionBlockedLogEntry({
+      id: crypto.randomUUID(),
+      productId: product.id,
+      timestamp: Date.now(),
+    })
+  );
+  return true;
 }
 
 export async function handleElementSelected(
   msg: ElementSelectedMsg,
   adapter: PlatformAdapter
 ): Promise<ElementSelectedResponse> {
-  const products = await getProducts();
-  const now = Date.now();
   const observation = msg.observation;
-  const outcome = upsertTrackedProduct(observation, products, { mode: 'priced' }, now, () =>
-    crypto.randomUUID()
-  );
+  const outcome = await saveObservation(observation, 'priced');
 
   if (outcome.kind === 'invalid_price') return { ok: false, reason: 'invalid_price' };
   if (outcome.kind === 'already_tracked') return { ok: true, reason: 'already_tracked' };
 
-  await persistOutcome(outcome, products);
+  if (observation.listId) await setListMembership(observation.listId, [outcome.product.id], true);
 
+  const isBlocked = await markIfBlocked(outcome.product);
   if (outcome.kind === 'created') {
-    // A product born without host access (in-page banner, or a denied prompt)
-    // never enters the check rotation, so the gate never fires for it. Mark it
-    // blocked and write the visible log entry here so the Logs tab + grant
-    // affordance surface immediately. See "Visibility gap" in the plan.
-    if (!(await hasHostPermission(outcome.product.url))) {
-      const next = transitionProductState(outcome.product, { type: 'permission_blocked' });
-      await updateProduct(outcome.product.id, {
-        status: next.status,
-        pausedReason: next.pausedReason,
-        errorMessage: PERMISSION_REQUIRED_ERROR,
-      });
-      await finalizeCheckLog(
-        outcome.product.id,
-        permissionBlockedLogEntry({
-          id: crypto.randomUUID(),
-          productId: outcome.product.id,
-          timestamp: Date.now(),
-        })
-      );
-    }
     log.info('product tracked', {
       title: outcome.product.title,
       price: formatPrice(outcome.product.currentPrice ?? 0, outcome.product.currency ?? ''),
     });
     runCreateFollowups(outcome.product, observation, 'priced', adapter).catch(() => {});
-    if (observation.listId) {
-      const lists = await getProductLists();
-      const target = lists.find((l) => l.id === observation.listId);
-      if (target && !target.productIds.includes(outcome.product.id)) {
-        await updateProductList(observation.listId, {
-          productIds: [...target.productIds, outcome.product.id],
-        });
-      }
-    }
-    return { ok: true, reason: 'created' };
+    return { ok: true, reason: 'created', isBlocked };
   }
 
+  // The user picked another price than the recipe reads, and it would be read when the pick fails.
+  if (observation.price.method === 'dom_selector') await removeRecipe(outcome.product.id);
   log.info('product updated', {
     title: outcome.product.title,
     price: formatPrice(outcome.product.currentPrice ?? 0, outcome.product.currency ?? ''),
   });
   runUpdatePricedFollowups(outcome.product, observation, adapter).catch(() => {});
-  return { ok: true, reason: 'updated' };
+  return { ok: true, reason: 'updated', isPaused: !!outcome.product.pausedReason, isBlocked };
 }
 
 export async function handleTrackAvailability(
   msg: TrackAvailabilityMsg,
   adapter: PlatformAdapter
 ): Promise<TrackAvailabilityResponse> {
-  const products = await getProducts();
-  const now = Date.now();
   const observation = msg.observation;
-  const outcome = upsertTrackedProduct(observation, products, { mode: 'availability' }, now, () =>
-    crypto.randomUUID()
-  );
+  const outcome = await saveObservation(observation, 'availability');
 
   if (outcome.kind === 'already_tracked') return { ok: true, reason: 'already_tracked' };
   if (outcome.kind !== 'created') return { ok: false, reason: 'created' };
 
-  await persistOutcome(outcome, products);
+  const isBlocked = await markIfBlocked(outcome.product);
   log.info('availability tracked', {
     title: outcome.product.title,
     stock: outcome.product.currentStock,
   });
   runCreateFollowups(outcome.product, observation, 'availability', adapter).catch(() => {});
 
-  return { ok: true, reason: 'created' };
+  return { ok: true, reason: 'created', isBlocked };
 }

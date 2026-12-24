@@ -1,252 +1,186 @@
-import { generateSelector } from '../utils/selector';
-import { parsePrice, extractCurrency } from '../shared/price';
-import { MSG } from '../shared/messages';
-import type { StockStatus } from '../shared/types';
-import type { ElementSelectedResponse, TrackAvailabilityResponse } from '../shared/messages';
+import { isStatedUnavailable } from '../domain/predicates';
 import { classifyText } from '../shared/availability';
-import { getHost, cleanupHost, getShadowHost } from './shadow-host';
-import {
-  createMoveButton,
-  createCloseSvg,
-  showConfirmation,
-  getStockLabel,
-  applyBannerPosition,
-} from './banner-widgets';
-import { extractPriceText } from './page-extraction';
+import { MSG } from '../shared/messages';
+import { formatPrice, inferIsoCurrency, observedAmount, parsePrice } from '../shared/price';
+import { variantLabel } from '../ui/product-text';
+import { generateSelector } from '../utils/selector';
 import { gatherProductObservation } from './gather-observation';
+import { extractPriceText, getPageMeta } from './page-extraction';
+import { element, openSession, save, showPanel } from './panel';
+import { getHost, getShadowHost } from './shadow-host';
+import { offerStock } from './stock-offer';
 
-export function startPicker(
-  bannerText: string,
-  hint?: { price: string; currency: string | null } | null
-) {
-  const root = getHost();
+const HINT = 'Point at it, or use the up and down keys and Enter. Esc cancels.';
 
-  const overlay = document.createElement('div');
-  overlay.className = 'keensense-overlay';
+export function startPicker() {
+  showPanel('Click the price on the page', HINT);
 
-  const tooltip = document.createElement('div');
-  tooltip.className = 'keensense-tooltip';
+  const highlight = element('div', 'highlight');
+  const readout = element('div', 'readout');
+  readout.setAttribute('role', 'status');
+  highlight.hidden = readout.hidden = true;
+  getHost().append(highlight, readout);
 
-  const banner = document.createElement('div');
-  banner.className = 'keensense-banner';
-  applyBannerPosition(banner);
+  const picking = new AbortController();
+  const session = openSession();
+  // AbortSignal.any needs Safari 17.4.
+  session.addEventListener('abort', () => picking.abort());
+  const isOwn = (e: Event) => getShadowHost()?.contains(e.target as Element);
 
-  const bannerSpan = document.createElement('span');
-  bannerSpan.className = 'keensense-banner-text';
-  if (hint) {
-    const parsed = parsePrice(hint.price);
-    const currency = hint.currency ?? extractCurrency(hint.price) ?? '';
-    const priceLabel = parsed !== null ? `${currency}${parsed.toFixed(2)}` : hint.price;
-    const strong = document.createElement('b');
-    strong.textContent = priceLabel;
-    bannerSpan.append('Currently detected: ', strong, ' \u00b7 ', bannerText);
-  } else {
-    bannerSpan.textContent = bannerText;
-  }
-
-  const btnCancel = document.createElement('button');
-  btnCancel.className = 'btn btn-ghost';
-  btnCancel.appendChild(createCloseSvg());
-  btnCancel.style.padding = '8px';
-  btnCancel.addEventListener('click', () => {
-    teardownEvents();
-    cleanupHost();
+  // The shop's data may name a currency that the text does not, and some have three decimals.
+  let pageCurrency: string | null = null;
+  void gatherProductObservation(document, location.href).then(({ price }) => {
+    pageCurrency = price.currency;
   });
+  const priceIn = (text: string) =>
+    priceText(text, pageCurrency ?? inferIsoCurrency(text, document));
 
-  banner.append(bannerSpan, createMoveButton(banner), btnCancel);
-
-  root.append(overlay, tooltip, banner);
-
-  let hoveredEl: Element | null = null;
-
-  function onMouseOver(e: Event) {
-    const target = e.target as Element;
-    if (getShadowHost()?.contains(target)) return;
-
-    hoveredEl = target;
-    const rect = target.getBoundingClientRect();
-
-    overlay.style.display = 'block';
-    overlay.style.top = rect.top - 4 + 'px';
-    overlay.style.left = rect.left - 4 + 'px';
-    overlay.style.width = rect.width + 8 + 'px';
-    overlay.style.height = rect.height + 8 + 'px';
-
-    const text = (target as HTMLElement).innerText?.trim() ?? target.textContent?.trim() ?? '';
-    tooltip.textContent = text.slice(0, 80) || target.tagName.toLowerCase();
-    tooltip.style.display = 'block';
-    tooltip.style.top = Math.max(0, rect.top - 34) + 'px';
-    tooltip.style.left = rect.left + 'px';
+  function hide() {
+    highlight.hidden = readout.hidden = true;
   }
 
-  async function onClick(e: Event) {
-    if (getShadowHost()?.contains(e.target as Element)) return;
+  function show(target: Element) {
+    const { top, left, width, height } = target.getBoundingClientRect();
+    highlight.hidden = readout.hidden = false;
+    Object.assign(highlight.style, {
+      top: `${top - 4}px`,
+      left: `${left - 4}px`,
+      width: `${width + 8}px`,
+      height: `${height + 8}px`,
+    });
 
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
+    const text = extractPriceText(target);
+    const price = priceIn(text);
+    readout.classList.toggle('is-price', price !== null);
+    readout.textContent = price ?? 'No price here';
+    const above = top - readout.offsetHeight - 8;
+    readout.style.top = `${above < 0 ? top + height + 8 : above}px`;
+    readout.style.left = `${Math.max(0, left)}px`;
+  }
 
-    if (!hoveredEl) return;
-
-    const selector = generateSelector(hoveredEl);
-    const priceText = extractPriceText(hoveredEl);
-    const price = parsePrice(priceText);
-
-    if (price !== null) {
-      const observation = await gatherProductObservation(document, window.location.href, {
-        priceText,
-        currency: extractCurrency(priceText) ?? null,
-        method: 'dom_selector',
-        selector,
-        priceElement: hoveredEl,
-      });
-
-      chrome.runtime.sendMessage(
-        { type: MSG.ELEMENT_SELECTED, observation },
-        (response: ElementSelectedResponse) => {
-          teardownEvents();
-          overlay.style.display = 'none';
-          tooltip.style.display = 'none';
-
-          if (response?.ok && response.reason === 'already_tracked') {
-            showConfirmation(banner, '! Already tracking this product', 'var(--hot)');
-          } else if (response?.ok) {
-            const oosVariant = observation.variant.selectedAvailable === false;
-            if (oosVariant) {
-              showConfirmation(banner, '! Tracking out-of-stock variant', 'var(--hot)');
-            } else {
-              showConfirmation(banner, '\u2713 Price tracked!', 'var(--green-strong)');
-            }
-          } else {
-            showConfirmation(banner, '\u2715 Could not parse price', 'var(--hot-strong)');
-          }
-        }
-      );
-      return;
-    }
-
-    // --- Non-price element: classify and prompt ---
-    const stockStatus = classifyText(priceText);
-    teardownEvents();
-    overlay.style.display = 'none';
-    tooltip.style.display = 'none';
-
-    if (stockStatus !== 'unknown') {
-      showAvailabilityPickerConfirm(stockStatus, selector, banner);
-    } else {
-      showUnknownElementPrompt(selector, banner);
-    }
+  // Scrolling to a price moves the page under a resting pointer, which is not pointing at anything.
+  let byKey: Element | undefined;
+  function onMouseMove(e: MouseEvent) {
+    if (!byKey || (!e.movementX && !e.movementY)) return;
+    byKey = undefined;
+    onMouseOver(e);
+  }
+  function onMouseOver(e: Event) {
+    if (byKey) return;
+    if (isOwn(e)) hide();
+    else show(e.target as Element);
+  }
+  function onScroll() {
+    if (byKey) show(byKey);
+    else hide();
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      teardownEvents();
-      cleanupHost();
+    if (isOwn(e)) return;
+    if (e.key === 'Enter' && byKey) {
+      stopEvent(e);
+      void pick(byKey);
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const prices = pricesOnPage();
+    if (prices.length === 0) {
+      showPanel('The keys find no price on this page', 'Point at it instead. Esc cancels.');
+      return;
+    }
+    stopEvent(e);
+    const at = byKey ? prices.indexOf(byKey) : -1;
+    const next = e.key === 'ArrowDown' ? at + 1 : Math.max(at, 0) - 1;
+    byKey = prices.at(next % prices.length)!;
+    byKey.scrollIntoView({ block: 'center', behavior: 'instant' });
+    show(byKey);
+  }
+
+  function onClick(e: Event) {
+    if (isOwn(e)) return;
+    stopEvent(e);
+    void pick(e.target as Element);
+  }
+
+  async function pick(target: Element) {
+    const text = extractPriceText(target);
+    const selector = generateSelector(target);
+    if (priceIn(text) === null) {
+      const status = classifyText(text);
+      if (!isStatedUnavailable(status)) {
+        showPanel('There is no price in what you clicked', HINT);
+        return;
+      }
+      stop();
+      offerStock(status, selector);
+      return;
+    }
+
+    stop();
+    const observation = await gatherProductObservation(document, location.href, {
+      title: getPageMeta().title,
+      priceText: text,
+      method: 'dom_selector',
+      selector,
+      priceElement: target,
+    });
+    // The page may show another option than the one whose price the user meant to pick again.
+    const option = variantLabel({ variantAttributes: observation.variant.attributes });
+    await save(
+      MSG.ELEMENT_SELECTED,
+      observation,
+      `Tracking ${option && `${option} `}at ${priceText(text, observation.price.currency)}`,
+      observation.variant.selectedAvailable === false
+        ? 'The option you chose is out of stock now.'
+        : 'Click the KeenSense icon to set a target price or choose a list.',
+      session
+    );
+  }
+
+  function stop() {
+    picking.abort();
+    highlight.remove();
+    readout.remove();
+  }
+
+  const options = { signal: picking.signal, capture: true };
+  document.addEventListener('mouseover', onMouseOver, options);
+  document.addEventListener('mousemove', onMouseMove, options);
+  document.addEventListener('keydown', onKeyDown, options);
+  document.addEventListener('scroll', onScroll, options);
+  document.addEventListener('click', onClick, options);
+}
+
+/** The amount as tracking would save it. */
+function priceText(text: string, currency: string | null): string | null {
+  const amount = observedAmount({ price: { text, currency } });
+  return amount === null ? null : formatPrice(amount, currency ?? '');
+}
+
+function stopEvent(e: Event) {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}
+
+/** The smallest visible elements that hold an amount with its currency. */
+function pricesOnPage(): Element[] {
+  const seen = new Set<Element>();
+  const found: Element[] = [];
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    if (!/\d/.test(texts.currentNode.nodeValue!)) continue;
+    let el = texts.currentNode.parentElement;
+    for (; el && !seen.has(el); el = el.parentElement) {
+      seen.add(el);
+      const text = el.textContent;
+      if (parsePrice(text) !== null && inferIsoCurrency(text, document)) {
+        found.push(el);
+        break;
+      }
     }
   }
-
-  function teardownEvents() {
-    document.removeEventListener('mouseover', onMouseOver, true);
-    document.removeEventListener('click', onClick, true);
-    document.removeEventListener('keydown', onKeyDown, true);
+  const around = new Set<Element>();
+  for (const { parentElement } of found) {
+    for (let el = parentElement; el && !around.has(el); el = el.parentElement) around.add(el);
   }
-
-  document.addEventListener('mouseover', onMouseOver, true);
-  document.addEventListener('click', onClick, true);
-  document.addEventListener('keydown', onKeyDown, true);
-}
-
-function showAvailabilityPickerConfirm(
-  status: StockStatus,
-  availabilitySelector: string,
-  banner: HTMLElement
-) {
-  while (banner.firstChild) banner.removeChild(banner.firstChild);
-
-  const stockLabel = getStockLabel(status);
-  const text = document.createElement('span');
-  const bold = document.createElement('b');
-  bold.textContent = stockLabel;
-  text.append('This looks like ', bold, '. Track to get notified when available?');
-
-  const btnTrack = document.createElement('button');
-  btnTrack.className = 'btn btn-primary';
-  btnTrack.textContent = 'Track Availability';
-
-  const btnRetry = document.createElement('button');
-  btnRetry.className = 'btn btn-secondary';
-  btnRetry.textContent = 'Pick Another Element';
-
-  const btnCancel = document.createElement('button');
-  btnCancel.className = 'btn btn-ghost';
-  btnCancel.appendChild(createCloseSvg());
-  btnCancel.style.padding = '8px';
-
-  banner.append(text, btnTrack, btnRetry, createMoveButton(banner), btnCancel);
-
-  btnTrack.addEventListener('click', async () => {
-    const observation = await gatherProductObservation(document, window.location.href, {
-      availabilityText: status,
-      availabilitySelector,
-    });
-    observation.availability.classified = status;
-    chrome.runtime.sendMessage(
-      { type: MSG.TRACK_AVAILABILITY, observation },
-      (response: TrackAvailabilityResponse) => {
-        if (response?.ok && response.reason === 'created') {
-          showConfirmation(banner, '\u2713 Tracking availability!', 'var(--green-strong)');
-        } else if (response?.ok && response.reason === 'already_tracked') {
-          showConfirmation(banner, '! Already tracking this product', 'var(--hot)');
-        } else {
-          showConfirmation(banner, '\u2715 Could not track', 'var(--hot-strong)');
-        }
-      }
-    );
-  });
-
-  btnRetry.addEventListener('click', () => {
-    cleanupHost();
-    startPicker('Select element \u00b7 Esc to cancel');
-  });
-
-  btnCancel.addEventListener('click', () => cleanupHost());
-}
-
-function showUnknownElementPrompt(availabilitySelector: string, banner: HTMLElement) {
-  while (banner.firstChild) banner.removeChild(banner.firstChild);
-
-  const text = document.createElement('span');
-  text.textContent =
-    "This doesn't look like a price or availability. Track as availability indicator?";
-
-  const btnTrack = document.createElement('button');
-  btnTrack.className = 'btn btn-primary';
-  btnTrack.textContent = 'Track Availability';
-
-  const btnCancel = document.createElement('button');
-  btnCancel.className = 'btn btn-ghost';
-  btnCancel.appendChild(createCloseSvg());
-  btnCancel.style.padding = '8px';
-
-  banner.append(text, btnTrack, createMoveButton(banner), btnCancel);
-
-  btnTrack.addEventListener('click', async () => {
-    const observation = await gatherProductObservation(document, window.location.href, {
-      availabilitySelector,
-    });
-    chrome.runtime.sendMessage(
-      { type: MSG.TRACK_AVAILABILITY, observation },
-      (response: TrackAvailabilityResponse) => {
-        if (response?.ok && response.reason === 'created') {
-          showConfirmation(banner, '\u2713 Tracking availability!', 'var(--green-strong)');
-        } else if (response?.ok && response.reason === 'already_tracked') {
-          showConfirmation(banner, '! Already tracking this product', 'var(--hot)');
-        } else {
-          showConfirmation(banner, '\u2715 Could not track', 'var(--hot-strong)');
-        }
-      }
-    );
-  });
-
-  btnCancel.addEventListener('click', () => cleanupHost());
+  return found.filter((el) => el.getClientRects().length > 0 && !around.has(el));
 }

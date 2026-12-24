@@ -233,6 +233,13 @@ describe('transitionPausedReason', () => {
     );
   });
 
+  it.each(['page_not_found', 'stock_discontinued'] as const)(
+    '%s does not replace a pause made by the user',
+    (type) => {
+      expect(transitionPausedReason('user', { type })).toBe('user');
+    }
+  );
+
   it('user_resumed clears any prior reason', () => {
     expect(transitionPausedReason('user', { type: 'user_resumed' })).toBeUndefined();
     expect(transitionPausedReason('page_not_found', { type: 'user_resumed' })).toBeUndefined();

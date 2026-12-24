@@ -64,6 +64,16 @@ export function isPlausibleDrop(oldPrice: number, newPrice: number): boolean {
   return dropPct <= MAX_PLAUSIBLE_DROP_PCT;
 }
 
+/**
+ * The price that the next one is compared with. A reading too low to be true is not: the next one
+ * would look like a rise. The same reading twice in a row is taken for true.
+ */
+export function lastPlausiblePrice(history: PriceEntry[]): number | undefined {
+  const [before, last] = history.slice(-2).map((entry) => entry.price);
+  if (last === undefined) return before;
+  return last < before && !isPlausibleDrop(before, last) ? before : last;
+}
+
 export function hasMeaningfulHistory(history: PriceEntry[]): boolean {
   if (history.length < MIN_OBSERVATIONS_FOR_AVG_FLAGS) return false;
   const earliest = history[0].timestamp;
@@ -73,6 +83,33 @@ export function hasMeaningfulHistory(history: PriceEntry[]): boolean {
 
 // --- Product state ---
 
+/**
+ * False when checks are off, fail, or no longer find the price: the saved one may be out of date.
+ * Also false for a degraded product, whose price may be that of something else on the page.
+ */
+export function isPriceCurrent(product: TrackedProduct): boolean {
+  return (
+    isCheckable(product) &&
+    product.status !== 'degraded' &&
+    product.consecutiveErrors === 0 &&
+    !isPermissionBlocked(product) &&
+    !product.priceMissingReason
+  );
+}
+
+export function isTargetReached(product: TrackedProduct): boolean {
+  return isAtTargetPrice(product) && isPriceCurrent(product);
+}
+
+export function isCheaperNow(product: TrackedProduct): boolean {
+  return hasDroppedBelowBaseline(product) && isPriceCurrent(product);
+}
+
+/** A low price is of no use while nobody can buy the product. */
+export function isCheaperAndAvailable(product: TrackedProduct): boolean {
+  return isCheaperNow(product) && isAvailable(product.currentStock);
+}
+
 export function isCheckable(product: Pick<TrackedProduct, 'status' | 'pausedReason'>): boolean {
   if (product.pausedReason != null) return false;
   return product.status === 'active' || product.status === 'degraded';
@@ -81,6 +118,13 @@ export function isCheckable(product: Pick<TrackedProduct, 'status' | 'pausedReas
 export function isAvailable(stock: StockStatus | undefined): boolean {
   const s = stock ?? 'unknown';
   return s !== 'out_of_stock' && s !== 'discontinued';
+}
+
+/** The shop says that it is not in stock. True for a back order, which `isAvailable` lets pass. */
+export function isStatedUnavailable(
+  stock: StockStatus | null | undefined
+): stock is 'out_of_stock' | 'back_order' | 'discontinued' {
+  return stock === 'back_order' || !isAvailable(stock ?? undefined);
 }
 
 export function shouldTransitionToError(consecutiveErrors: number): boolean {
@@ -106,26 +150,40 @@ export function stockChangePriority(
 
 // --- Notification eligibility ---
 
-export function shouldNotifyPriceDrop(
+/**
+ * What the price that a check just read, `product.currentPrice`, means for the user. The target is
+ * news once: when the price crosses it or, if the product is sold out then, when it can be bought.
+ */
+export function priceNews(
   oldPrice: number,
-  newPrice: number,
+  product: TrackedProduct,
   stock: StockStatus | undefined,
   settings: ExtensionSettings
-): boolean {
-  if (!settings.enableNotifications) return false;
-  if (!isAvailable(stock)) return false;
-  if (newPrice >= oldPrice) return false;
-  if (!isPlausibleDrop(oldPrice, newPrice)) return false;
-  const pct = ((oldPrice - newPrice) / oldPrice) * 100;
-  return pct >= settings.priceDropThresholdPct;
+): { news: 'target' | 'drop' | null; isTargetUnreported: boolean } {
+  const { targetPrice, isTargetUnreported = false } = product;
+  const newPrice = product.currentPrice!;
+  if (!isPlausibleDrop(oldPrice, newPrice)) return { news: null, isTargetUnreported };
+
+  const isAtTarget = isAtTargetPrice(product);
+  const isTargetNews = isAtTarget && (isTargetUnreported || oldPrice > targetPrice!);
+  if (!isAvailable(stock)) return { news: null, isTargetUnreported: isTargetNews };
+
+  const isDrop =
+    (targetPrice === undefined || isAtTarget) &&
+    meetsDropThreshold(oldPrice, newPrice, settings.priceDropThresholdPct);
+  // The user named the target, so the general threshold does not hold it back.
+  const news = isTargetNews ? 'target' : isDrop ? 'drop' : null;
+  return { news: settings.enableNotifications ? news : null, isTargetUnreported: false };
 }
 
 export function shouldFireStockNotification(
   priority: 'high' | 'medium' | 'low' | null,
   settings: ExtensionSettings
 ): boolean {
-  if (settings.enableStockNotifications === false) return false;
-  if (priority === 'high' || priority === 'medium') return true;
+  if (!settings.enableNotifications || settings.enableStockNotifications === false) return false;
+  // Only a product that is in stock again has a high priority.
+  if (priority === 'high') return settings.backInStockNotifications !== false;
+  if (priority === 'medium') return true;
   if (priority === 'low' && settings.notifyOnOutOfStock) return true;
   return false;
 }
@@ -155,10 +213,6 @@ export function hasUsefulStoreDetails(profile: StoreProfile): boolean {
     profile.socialProfiles.length > 0 ||
     profile.hasBusinessId
   );
-}
-
-export function storeTypeTrustLevel(storeType: string | null | undefined): 'neutral' | 'positive' {
-  return storeType === 'marketplace' ? 'neutral' : 'positive';
 }
 
 // --- LLM ---

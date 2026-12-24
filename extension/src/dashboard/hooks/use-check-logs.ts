@@ -2,8 +2,9 @@ import { useEffect, useState } from 'preact/hooks';
 import type { CheckLogEntry } from '../../shared/types';
 import { getAllCheckLogs, getProducts } from '../../shared/storage';
 
-export function useCheckLogs(): CheckLogEntry[] {
-  const [logs, setLogs] = useState<CheckLogEntry[]>([]);
+/** From new to old; undefined until they are read. */
+export function useCheckLogs(): CheckLogEntry[] | undefined {
+  const [logs, setLogs] = useState<CheckLogEntry[]>();
 
   useEffect(() => {
     let cancelled = false;

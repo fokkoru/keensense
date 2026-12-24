@@ -12,6 +12,8 @@ const updateProductCalls = vi.hoisted(
   () => [] as Array<{ id: string; updates: Partial<TrackedProduct> }>
 );
 
+const stored = vi.hoisted(() => ({ product: undefined as TrackedProduct | undefined }));
+
 const settingsValue = vi.hoisted(
   () =>
     ({
@@ -28,9 +30,13 @@ vi.mock('../shared/storage', async () => {
   const actual = await vi.importActual<typeof import('../shared/storage')>('../shared/storage');
   return {
     permissionBlockedLogEntry: actual.permissionBlockedLogEntry,
-    updateProduct: vi.fn(async (id: string, updates: Partial<TrackedProduct>) => {
-      updateProductCalls.push({ id, updates });
-    }),
+    changeProduct: vi.fn(
+      async (id: string, change: (product: TrackedProduct) => TrackedProduct) => {
+        const updates = change(stored.product!);
+        updateProductCalls.push({ id, updates });
+        return updates;
+      }
+    ),
     getSettings: vi.fn(async () => settingsValue),
     getRecipe: vi.fn(async () => null),
     saveRecipe: vi.fn(async () => undefined),
@@ -76,7 +82,7 @@ import { hasHostPermission } from './permissions';
 import type { CheckLogEntry } from '../shared/types';
 
 function makeProduct(overrides: Partial<TrackedProduct> = {}): TrackedProduct {
-  return {
+  return (stored.product = {
     id: 'p1',
     url: 'https://example.com/item',
     title: 'Example',
@@ -91,7 +97,7 @@ function makeProduct(overrides: Partial<TrackedProduct> = {}): TrackedProduct {
     consecutiveDowngrades: 0,
     status: 'active',
     ...overrides,
-  };
+  });
 }
 
 function makeState(product: TrackedProduct) {
@@ -126,7 +132,7 @@ describe('applyCheckResult — persistence of consecutiveDowngrades', () => {
     updateProductCalls.length = 0;
   });
 
-  it('persists consecutiveDowngrades in the updateProduct payload on a downgrade', async () => {
+  it('persists consecutiveDowngrades in the saved product on a downgrade', async () => {
     // Arrange — picker created product (dom_selector), then JSON-LD downgrade scenario inverted:
     // prev was schema_jsonld, network returns dom_selector → downgrade
     const product = makeProduct({
@@ -142,7 +148,6 @@ describe('applyCheckResult — persistence of consecutiveDowngrades', () => {
     // Assert — the persisted payload must include the bumped counter so it survives restarts
     expect(updateProductCalls).toHaveLength(1);
     expect(updateProductCalls[0].updates).toMatchObject({ consecutiveDowngrades: 1 });
-    expect(product.consecutiveDowngrades).toBe(1);
   });
 
   it('dom_selector → schema_jsonld is an upgrade, not a downgrade', async () => {
@@ -159,8 +164,6 @@ describe('applyCheckResult — persistence of consecutiveDowngrades', () => {
     await applyCheckResult(state as unknown as Parameters<typeof applyCheckResult>[0], response);
 
     // Assert — must remain active and counter must remain 0
-    expect(product.status).toBe('active');
-    expect(product.consecutiveDowngrades).toBe(0);
     expect(updateProductCalls).toHaveLength(1);
     expect(updateProductCalls[0].updates).toMatchObject({
       status: 'active',
@@ -182,8 +185,6 @@ describe('applyCheckResult — persistence of consecutiveDowngrades', () => {
     await applyCheckResult(state as unknown as Parameters<typeof applyCheckResult>[0], response);
 
     // Assert
-    expect(product.status).toBe('active');
-    expect(product.consecutiveDowngrades).toBe(0);
     expect(updateProductCalls[0].updates).toMatchObject({
       status: 'active',
       consecutiveDowngrades: 0,
@@ -211,14 +212,12 @@ describe('processProductCheck — permission gate', () => {
     expect(result).toBeNull();
 
     // Coherent product state: error + sentinel message, counter not bumped
-    expect(product.status).toBe('error');
-    expect(product.consecutiveErrors).toBe(2);
     const stateUpdate = updateProductCalls.find((c) => c.id === product.id);
     expect(stateUpdate?.updates).toMatchObject({
       status: 'error',
       errorMessage: 'permission_required',
+      consecutiveErrors: 2,
     });
-    expect(stateUpdate?.updates).not.toHaveProperty('consecutiveErrors');
 
     // Exactly one visible failed log entry
     expect(vi.mocked(finalizeCheckLog)).toHaveBeenCalledTimes(1);

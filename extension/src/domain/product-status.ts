@@ -1,6 +1,8 @@
 import type { ExtractionMethod, TrackedProduct } from '../shared/types';
+import { PERMISSION_REQUIRED_ERROR } from '../shared/types';
 import { MAX_CONSECUTIVE_ERRORS, MAX_CONSECUTIVE_DOWNGRADES } from './constants';
 import { isDowngrade } from './extraction-fidelity';
+import { isPermissionBlocked } from './predicates';
 
 type ProductStatus = TrackedProduct['status'];
 type PausedReason = NonNullable<TrackedProduct['pausedReason']>;
@@ -64,12 +66,12 @@ export function transitionPausedReason(
   event: StatusEvent
 ): PausedReason | undefined {
   switch (event.type) {
+    // The user may pause during a check. Resuming all products resumes only those the user paused.
     case 'page_not_found':
-      return 'page_not_found';
+    case 'stock_discontinued':
+      return current === 'user' ? current : event.type;
     case 'user_paused':
       return 'user';
-    case 'stock_discontinued':
-      return 'stock_discontinued';
     case 'user_resumed':
       return undefined;
     default:
@@ -86,6 +88,28 @@ export function transitionProductState(current: ProductState, event: StatusEvent
   return {
     status: transitionStatus(current.status, event),
     pausedReason: transitionPausedReason(current.pausedReason, event),
+  };
+}
+
+export function permissionBlocked(product: TrackedProduct): TrackedProduct {
+  return {
+    ...product,
+    ...transitionProductState(product, { type: 'permission_blocked' }),
+    errorMessage: PERMISSION_REQUIRED_ERROR,
+  };
+}
+
+/** A product that failed before the pause gets a clean start: checks skip the `error` status. */
+export function resumed(product: TrackedProduct): TrackedProduct {
+  return {
+    ...product,
+    pausedReason: undefined,
+    ...(product.status === 'error' &&
+      !isPermissionBlocked(product) && {
+        status: 'active',
+        consecutiveErrors: 0,
+        errorMessage: undefined,
+      }),
   };
 }
 

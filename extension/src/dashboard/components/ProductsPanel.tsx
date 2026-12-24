@@ -1,246 +1,249 @@
-import { useMemo } from 'preact/hooks';
-import type {
-  TrackedProduct,
-  ProductEnrichment,
-  ProductMeta,
-  StoreProfile,
-  ProductList,
-} from '../../shared/types';
+import { useState } from 'preact/hooks';
+import type { CatalogSnapshot } from '../../shared/types';
+import { addProductList, setPausedByUser } from '../../shared/storage';
 import { extractDomain } from '../../shared/price';
-import { hasDroppedBelowBaseline, isAtTargetPrice } from '../../domain/predicates';
-import {
-  navigateHash,
-  type ProductFilter,
-  type ListSelection,
-  type ProductSort,
-  ALL_LISTS_ID,
-} from '../tabs';
-import { ProductsSidebar } from './ProductsSidebar';
-import { DashboardProductRow } from './DashboardProductRow';
-import { FamilyCard } from './FamilyCard';
-import { SortMenu } from './SortMenu';
-import { sortProducts } from '../product-sort';
-import { groupByFamily } from '../family-grouping';
-import { requestSiteAccess } from '../request-site-access';
+import { CloseIcon, MoreIcon, PauseIcon, PlayIcon, PlusIcon, RefreshIcon } from '../../ui/icons';
+import { Menu } from '../../ui/Menu';
+import { NameForm } from '../../ui/NameForm';
+import { newList } from '../../ui/lists';
+import { checkAll } from '../../ui/product-actions';
+import { Art } from '../../ui/Art';
+import { shopName } from '../../ui/product-text';
+import { stopTracking } from '../../ui/undo';
+import { PRODUCT_FILTERS, matchesSearch, parseProductFilter } from '../product-filter';
+import type { ProductFilter } from '../product-filter';
+import { PRODUCT_SORTS, parseProductSort, sortProducts } from '../product-sort';
+import { hashLink } from '../tabs';
+import { ListHeader } from './ListHeader';
+import { ProductDetail } from './ProductDetail';
+import { ProductRow } from './ProductRow';
 
 interface ProductsPanelProps {
-  products: TrackedProduct[];
-  productLists: ProductList[];
-  enrichments: Record<string, ProductEnrichment>;
-  productMetas: Record<string, ProductMeta>;
-  storeProfiles: Record<string, StoreProfile>;
-  storeFilter: string | null;
-  productFilter: ProductFilter | null;
-  activeListId: ListSelection | null;
-  sort: ProductSort;
+  snapshot: CatalogSnapshot;
+  params: URLSearchParams;
   search: string;
-  activeChecks: Set<string>;
-  onClearStoreFilter: () => void;
-  onToggleProductFilter: (next: ProductFilter) => void;
-  onSelectList: (selection: ListSelection) => void;
-  onSelectFilter: (filter: ProductFilter) => void;
-  onSelectSort: (sort: ProductSort) => void;
-  onCreateList: () => void;
-  onRemove: (id: string) => void;
-  onRefresh: (id: string) => void;
-  onTogglePause: (id: string) => void;
-  onToggleList: (productId: string, listId: string) => void;
+  onClearSearch: () => void;
 }
 
-export function ProductsPanel({
-  products,
-  productLists,
-  enrichments,
-  productMetas,
-  storeProfiles,
-  storeFilter,
-  productFilter,
-  activeListId,
-  sort,
-  search,
-  activeChecks,
-  onClearStoreFilter,
-  onToggleProductFilter,
-  onSelectList,
-  onSelectFilter,
-  onSelectSort,
-  onCreateList,
-  onRemove,
-  onRefresh,
-  onTogglePause,
-  onToggleList,
-}: ProductsPanelProps) {
-  const normalizedSearch = search.trim().toLowerCase();
-  const filtered = useMemo(() => {
-    let result = products;
-    if (activeListId && activeListId !== ALL_LISTS_ID) {
-      const list = productLists.find((l) => l.id === activeListId);
-      if (list) {
-        const idSet = new Set(list.productIds);
-        result = result.filter((p) => idSet.has(p.id));
-      }
-    }
-    if (storeFilter) {
-      result = result.filter((p) => extractDomain(p.url) === storeFilter);
-    }
-    if (productFilter === 'drops') {
-      result = result.filter(hasDroppedBelowBaseline);
-    } else if (productFilter === 'degraded') {
-      result = result.filter((p) => p.status === 'degraded');
-    } else if (productFilter === 'errors') {
-      result = result.filter((p) => p.status === 'error');
-    } else if (productFilter === 'lowstock') {
-      result = result.filter(
-        (p) => p.currentStock === 'out_of_stock' || p.currentStock === 'back_order'
-      );
-    } else if (productFilter === 'attarget') {
-      result = result.filter(isAtTargetPrice);
-    } else if (productFilter === 'paused') {
-      result = result.filter((p) => p.pausedReason != null);
-    }
-    if (normalizedSearch) {
-      result = result.filter((product) => product.title.toLowerCase().includes(normalizedSearch));
-    }
-    return result;
-  }, [normalizedSearch, products, productLists, activeListId, storeFilter, productFilter]);
+export function ProductsPanel({ snapshot, params, search, onClearSearch }: ProductsPanelProps) {
+  const { products, productLists: lists, storeProfiles: stores } = snapshot;
+  const [isNamingList, setIsNamingList] = useState(false);
 
-  const sorted = useMemo(() => sortProducts(filtered, sort), [filtered, sort]);
-  const grouped = useMemo(() => groupByFamily(sorted), [sorted]);
+  const nothingTracked = (
+    <div class="empty has-art">
+      <h1>Nothing is tracked yet</h1>
+      <p>
+        Open a product page in any shop, click the KeenSense icon in the browser toolbar and choose
+        “Track this price”. The product then appears here, and you get a message when its price
+        drops.
+      </p>
+      <Art name="still-large" />
+    </div>
+  );
+  // Lists outlive their products, so they stay within reach.
+  if (products.length === 0 && lists.length === 0) return nothingTracked;
 
-  const stats = useMemo(() => {
-    const degraded = products.filter((p) => p.status === 'degraded').length;
-    const errors = products.filter((p) => p.status === 'error').length;
-    return {
-      total: products.length,
-      stores: new Set(products.map((p) => extractDomain(p.url))).size,
-      drops: products.filter(hasDroppedBelowBaseline).length,
-      degraded,
-      errors,
-      needReview: degraded + errors,
-      paused: products.filter((p) => p.pausedReason != null).length,
-    };
-  }, [products]);
+  const link = (changes: Record<string, string | null>) => hashLink('products', changes, params);
+  const list = lists.find((l) => l.id === params.get('list'));
+  const store = params.get('store');
+  const filter = parseProductFilter(params.get('filter'));
+  const sort = parseProductSort(params.get('sort'));
+  const open = products.find((product) => product.id === params.get('id'));
 
-  if (products.length === 0) {
-    return (
-      <div class="empty-state">
-        <div class="empty-title">No products tracked</div>
-        <div class="empty-desc">Use the popup to start tracking product prices.</div>
-      </div>
-    );
+  const inList = list ? products.filter((p) => list.productIds.includes(p.id)) : products;
+  const inScope = inList.filter(
+    (product) =>
+      (!store || extractDomain(product.url) === store) &&
+      matchesSearch(product, shopName(product, stores), search)
+  );
+  const shown = sortProducts(
+    filter ? inScope.filter(PRODUCT_FILTERS[filter].matches) : inScope,
+    sort
+  );
+  const isAnyRunning = products.some((product) => !product.pausedReason);
+  const isChecking = Object.keys(snapshot.activeChecks).length > 0;
+
+  async function stop(id: string) {
+    await stopTracking(id);
+    if (id === open?.id) location.hash = link({ id: null });
+  }
+
+  async function createList(name: string) {
+    const created = newList(name, lists);
+    await addProductList(created);
+    setIsNamingList(false);
+    location.hash = hashLink('products', { list: created.id });
   }
 
   return (
-    <div class="dash-products-grid">
-      <ProductsSidebar
-        lists={productLists}
-        products={products}
-        activeListId={activeListId}
-        activeFilter={productFilter}
-        onSelectList={onSelectList}
-        onSelectFilter={onSelectFilter}
-        onCreateList={onCreateList}
-      />
-      <div>
-        <div class="dash-toolbar">
-          <div class="stat-strip">
-            <span class="stat-chip">
-              <span class="stat-dot green" />
-              {stats.drops} <strong>price drops</strong>
-            </span>
-            <span class="stat-chip">
-              <span class="stat-dot cyan" />
-              {stats.total} <strong>tracked</strong>
-            </span>
-            <span class="stat-chip">
-              <span class="stat-dot blue" />
-              {stats.stores} <strong>stores</strong>
-            </span>
-            {stats.needReview > 0 && (
-              <button
-                type="button"
-                class={`stat-chip stat-chip--btn${productFilter === 'degraded' ? ' active' : ''}`}
-                onClick={() => onToggleProductFilter('degraded')}
+    <div class={`products${open ? ' has-detail' : ''}`}>
+      <nav class="lists" aria-label="Lists">
+        <ul>
+          <li>
+            <a href={link({ list: null, id: null })} aria-current={list ? undefined : 'true'}>
+              <span>All products</span>
+              <span>{products.length}</span>
+            </a>
+          </li>
+          {lists.map(({ id, name, color, productIds }) => (
+            <li key={id}>
+              <a
+                href={link({ list: id, id: null })}
+                aria-current={list?.id === id ? 'true' : undefined}
               >
-                <span class="stat-dot amber" />
-                {stats.needReview} <strong>need review</strong>
-              </button>
-            )}
-            {stats.paused > 0 && (
-              <button
-                type="button"
-                class={`stat-chip stat-chip--btn${productFilter === 'paused' ? ' active' : ''}`}
-                onClick={() => onToggleProductFilter('paused')}
-              >
-                <span class="stat-dot warn" />
-                {stats.paused} <strong>paused</strong>
-              </button>
-            )}
-          </div>
-          <div class="toolbar-actions">
-            <SortMenu current={sort} onSelect={onSelectSort} />
-          </div>
-        </div>
+                <i class="list-dot" style={{ '--dot': color }} />
+                <span>{name}</span>
+                <span>{productIds.length}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        {isNamingList ? (
+          <NameForm
+            label="Name of the new list"
+            submitLabel="Create"
+            onSubmit={(name) => void createList(name)}
+            onCancel={() => setIsNamingList(false)}
+          />
+        ) : (
+          <button type="button" class="lists-new" onClick={() => setIsNamingList(true)}>
+            <PlusIcon size={16} />
+            New list
+          </button>
+        )}
+      </nav>
 
-        {storeFilter && (
-          <div class="active-filters">
-            <button class="filter-chip" onClick={onClearStoreFilter}>
-              Store: {storeFilter} &times;
+      <section aria-label={list?.name ?? 'All products'}>
+        {list ? (
+          <ListHeader
+            key={list.id}
+            list={list}
+            position={lists.indexOf(list)}
+            count={lists.length}
+            products={products}
+            inList={inList}
+            stores={stores}
+          />
+        ) : (
+          <header class="panel-header">
+            <h1>All products</h1>
+            <button
+              type="button"
+              class={`button is-secondary is-small${isChecking ? ' is-spinning' : ''}`}
+              disabled={isChecking || !isAnyRunning}
+              onClick={checkAll}
+            >
+              <RefreshIcon size={16} />
+              {isChecking ? 'Checking' : 'Check all'}
+            </button>
+            <Menu
+              label="More actions for all products"
+              items={[
+                {
+                  label: isAnyRunning ? 'Pause all checks' : 'Resume all checks',
+                  icon: isAnyRunning ? <PauseIcon /> : <PlayIcon />,
+                  onSelect: () => void setPausedByUser(isAnyRunning),
+                },
+              ]}
+            >
+              <MoreIcon />
+            </Menu>
+          </header>
+        )}
+
+        {inList.length > 0 && (
+          <div class="toolbar">
+            <div class="filters" role="group" aria-label="Filter">
+              <a href={link({ filter: null })} aria-current={filter ? undefined : 'true'}>
+                All <span>{inScope.length}</span>
+              </a>
+              {(Object.keys(PRODUCT_FILTERS) as ProductFilter[]).map((key) => {
+                const count = inScope.filter(PRODUCT_FILTERS[key].matches).length;
+                if (count === 0 && key !== filter) return null;
+                return (
+                  <a
+                    key={key}
+                    href={link({ filter: key })}
+                    aria-current={key === filter ? 'true' : undefined}
+                  >
+                    {PRODUCT_FILTERS[key].label} <span>{count}</span>
+                  </a>
+                );
+              })}
+              {store && (
+                <a class="is-store" href={link({ store: null })}>
+                  {stores[store]?.name ?? store}
+                  <CloseIcon size={14} />
+                  <span class="visually-hidden">Show every store</span>
+                </a>
+              )}
+            </div>
+            <label class="sort">
+              Sort by
+              <select
+                value={sort}
+                onChange={(e) => (location.hash = link({ sort: e.currentTarget.value }))}
+              >
+                {Object.entries(PRODUCT_SORTS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+
+        {shown.length > 0 ? (
+          <ul class="product-rows">
+            {shown.map((product) => (
+              <ProductRow
+                key={product.id}
+                product={product}
+                meta={snapshot.productMetas[product.id]}
+                shop={shopName(product, stores)}
+                href={link({ id: product.id })}
+                isOpen={product.id === open?.id}
+                isChecking={product.id in snapshot.activeChecks}
+                onStop={() => void stop(product.id)}
+              />
+            ))}
+          </ul>
+        ) : products.length === 0 ? (
+          nothingTracked
+        ) : inList.length === 0 ? (
+          <div class="empty has-art">
+            <h2>This list is empty</h2>
+            <p>Add products with the button above, or from the popup while you shop.</p>
+            <Art name="basket" />
+          </div>
+        ) : (
+          <div class="empty">
+            <h2>No product matches{search && ` “${search}”`}</h2>
+            <button
+              type="button"
+              class="button is-secondary"
+              onClick={() => {
+                onClearSearch();
+                location.hash = link({ filter: null, store: null });
+              }}
+            >
+              Show all {inList.length}
             </button>
           </div>
         )}
+      </section>
 
-        {filtered.length === 0 ? (
-          <div class="empty-state">
-            <div class="empty-title">No matches</div>
-            <div class="empty-desc">No products match your search.</div>
-          </div>
-        ) : (
-          <div class="dash-products-list">
-            {grouped.map((group) => {
-              if (group.length === 1) {
-                const p = group[0];
-                return (
-                  <DashboardProductRow
-                    key={p.id}
-                    product={p}
-                    meta={productMetas[p.id] ?? null}
-                    enrichment={enrichments[p.id] ?? null}
-                    lists={productLists.filter((l) => l.productIds.includes(p.id))}
-                    allLists={productLists}
-                    storeProfile={storeProfiles[extractDomain(p.url)] ?? null}
-                    isChecking={activeChecks.has(p.id)}
-                    onRefresh={() => onRefresh(p.id)}
-                    onTogglePause={() => onTogglePause(p.id)}
-                    onRemove={() => onRemove(p.id)}
-                    onViewLogs={() => navigateHash('logs', { productId: p.id })}
-                    onToggleList={(listId) => onToggleList(p.id, listId)}
-                    onGrantPermission={() => requestSiteAccess(p)}
-                  />
-                );
-              }
-              return (
-                <FamilyCard
-                  key={group[0].variantFamilyId ?? group[0].id}
-                  products={group}
-                  productMetas={productMetas}
-                  enrichments={enrichments}
-                  storeProfiles={storeProfiles}
-                  productLists={productLists}
-                  activeChecks={activeChecks}
-                  onRefresh={onRefresh}
-                  onTogglePause={onTogglePause}
-                  onRemove={onRemove}
-                  onViewLogs={(id) => navigateHash('logs', { productId: id })}
-                  onToggleList={onToggleList}
-                  onGrantPermission={requestSiteAccess}
-                  onTrackAnotherVariant={(p) => chrome.tabs.create({ url: p.url, active: true })}
-                />
-              );
-            })}
-          </div>
-        )}
-      </div>
+      {open && (
+        <ProductDetail
+          key={open.id}
+          product={open}
+          snapshot={snapshot}
+          closeHref={link({ id: null })}
+          productHref={(id) => link({ id })}
+          onStop={() => void stop(open.id)}
+        />
+      )}
     </div>
   );
 }

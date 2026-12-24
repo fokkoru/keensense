@@ -55,8 +55,8 @@ export interface TrackedProduct {
   variantId?: string;
   variantAttributes?: Record<string, string>;
   variantSelector?: VariantSelector;
-  /** Why the last check found no price for the tracked variant: `currentPrice` is older. */
-  priceMissingReason?: 'not_listed' | 'unresolved';
+  /** Why the last check, though it read the page, did not update `currentPrice`. */
+  priceMissingReason?: 'not_listed' | 'unresolved' | 'other_currency' | 'unavailable';
   /** The last check needed a background tab, but the run had opened as many as it may. */
   isTabCheckDeferred?: boolean;
   /** Groups variants of the same product (platform product.id, JSON-LD productGroupID, or URL+name fallback). */
@@ -64,6 +64,8 @@ export interface TrackedProduct {
   country?: string; // ISO 3166-1 alpha-2 (e.g., "US", "DE", "JP")
   recipeSuccessfulCheckRuns?: number;
   targetPrice?: number;
+  /** The price reached the target while the product was sold out, which was no news then. */
+  isTargetUnreported?: boolean;
 }
 
 export interface PricedProduct extends TrackedProduct {
@@ -95,7 +97,6 @@ export interface ExtractionAttempt {
   llmModel?: string;
   llmTokens?: { input: number; output: number };
   availability?: string | null;
-  confidence?: number;
 }
 
 export type CheckLogStatus = 'started' | 'completed' | 'failed' | 'crashed';
@@ -126,9 +127,7 @@ export interface CheckLogEntry {
   httpStatus?: number;
   technicalProfile?: {
     platform: string | null;
-    framework: string | null;
     botProtection: string[];
-    backgroundFetchBlocked: boolean;
   };
   layersAttempted?: AcquisitionLayer[];
   htmlSnippet?: string;
@@ -336,34 +335,6 @@ export interface StoreProfile {
   notes?: string;
 }
 
-export interface PriceIntelligence {
-  averagePrice: number;
-  lowestPrice: number;
-  lowestPriceDate: number;
-  highestPrice: number;
-  highestPriceDate: number;
-  currentVsAvgPct: number;
-  priceChanges30d: number;
-  volatilityPct: number;
-  daysSinceLastChange: number;
-  trendDirection: 'up' | 'down' | 'stable';
-  daysAtCurrentPrice: number;
-  flags: PriceFlag[];
-}
-
-export interface PriceFlag {
-  type:
-    | 'fake_was_price'
-    | 'perpetual_discount'
-    | 'dynamic_pricing'
-    | 'pre_sale_inflation'
-    | 'near_historic_low'
-    | 'below_average'
-    | 'above_average';
-  message: string;
-  severity: 'info' | 'warning' | 'alert';
-}
-
 // --- LLM Settings ---
 
 export interface LlmSettings {
@@ -399,13 +370,9 @@ export interface CatalogSnapshot {
   enrichments: Record<string, ProductEnrichment>;
   productMetas: Record<string, ProductMeta>;
   storeProfiles: Record<string, StoreProfile>;
-  llmSettings: LlmSettings;
   storeAnalysisPending: Record<string, StoreAnalysisPending>;
   activeChecks: Record<string, ActiveCheckEntry>;
   settings: ExtensionSettings;
-  recipes: Record<string, ExtractionRecipe>;
-  pendingTabChecks: PendingTabCheck[];
-  llmTokenUsage: LlmTokenUsage | null;
 }
 
 export interface StorageData {

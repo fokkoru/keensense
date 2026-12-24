@@ -1,7 +1,7 @@
 import type { TrackedProduct, TriggeredBy } from '../shared/types';
 import { isCheckable, isPermissionBlocked } from '../domain/predicates';
 import { isPaused, transitionProductState } from '../domain/product-status';
-import { getProducts, getSettings, getStoreProfile, updateProduct } from '../shared/storage';
+import { changeProduct, getProducts, getSettings, getStoreProfile } from '../shared/storage';
 import { extractDomain } from '../shared/price';
 import { hasHostPermission } from './permissions';
 import { processProductCheck } from './check-orchestrator';
@@ -71,8 +71,8 @@ export async function checkOnePrice(productId: string, adapter: PlatformAdapter)
       const preset = TAB_SCRAPE_PRESETS[settings.tabScrapeBudget ?? 'balanced'];
       const ctx = createCheckRunContext(
         adapter,
-        Math.max(preset.regular, 1),
-        Math.max(preset.variant, 1),
+        preset.regular,
+        preset.variant,
         CHECK_RUN_BUDGET_MS
       );
 
@@ -114,7 +114,7 @@ export async function checkAllPrices(adapter: PlatformAdapter, triggeredBy: Trig
       let checked = 0;
       await adapter.openScrapeContext();
       try {
-        for (const product of active) {
+        for (const { id } of active) {
           // Start-gate, not a hard cap: this only stops *starting* new products
           // once the reserve is gone. An already in-flight product is bounded by
           // the per-step timeouts (fetch-html 20s, tab 15s) — those, not this
@@ -127,6 +127,9 @@ export async function checkAllPrices(adapter: PlatformAdapter, triggeredBy: Trig
             });
             break;
           }
+          // The user may have paused or deleted it since the run began.
+          const product = (await getProducts()).find((p) => p.id === id);
+          if (!product || !isCheckable(product)) continue;
           const domain = extractDomain(product.url);
           const storeProfile = await getStoreProfile(domain);
           const hadDomainRecipe = !!storeProfile?.domainRecipe;
@@ -164,14 +167,17 @@ export async function resumePermittedProducts(adapter: PlatformAdapter): Promise
   let resumed = 0;
   for (const p of products) {
     if (isPermissionBlocked(p) && (await hasHostPermission(p.url))) {
-      const next = transitionProductState(p, { type: 'permission_granted' });
-      await updateProduct(p.id, {
-        status: next.status,
-        pausedReason: next.pausedReason,
-        errorMessage: undefined,
-        consecutiveErrors: 0,
-      });
-      resumed++;
+      const saved = await changeProduct(p.id, (stored) =>
+        isPermissionBlocked(stored)
+          ? {
+              ...stored,
+              ...transitionProductState(stored, { type: 'permission_granted' }),
+              errorMessage: undefined,
+              consecutiveErrors: 0,
+            }
+          : stored
+      );
+      if (saved) resumed++;
     }
   }
   if (resumed > 0) {

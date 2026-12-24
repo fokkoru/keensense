@@ -68,10 +68,10 @@ graph TB
 | Chrome Service Worker | `src/background/service-worker.ts`      | Chrome adapter — offscreen document lifecycle, delegates scraping via messages           |
 | Document Background   | `src/background/background-document.ts` | Firefox + Safari adapter (event-page background) — delegates to shared pipeline directly |
 | Extraction Pipeline   | `src/shared/extraction-pipeline.ts`     | Shared extraction logic: fetch → parse → run all extraction methods                      |
-| Content Script        | `src/content/content.ts`                | Injected into active tab; auto-detects price or enters element picker mode               |
+| Content Script        | `src/content/content.ts`                | Injected into the active tab to pick the price, or to offer tracking of the stock        |
 | Offscreen Document    | `src/offscreen/offscreen.ts`            | Chrome-only; provides DOMParser for background price re-checks                           |
-| Popup                 | `src/popup/`                            | Preact UI — tracked products, price changes, refresh controls                            |
-| Dashboard             | `src/dashboard/`                        | Full-page Preact UI — Products / Lists / Stores / Logs / Settings tabs (Diagnostics + Options embedded) |
+| Popup                 | `src/popup/`                            | Preact UI — track the product of the open page, or see its price, history and target     |
+| Dashboard             | `src/dashboard/`                        | Full-page Preact UI — Products (with lists), Stores, Checks and Settings                |
 
 ## Data Flow
 
@@ -139,7 +139,7 @@ Every price check produces a `CheckLogEntry` with:
 
 LLM attempts additionally include `llmModel` and `llmTokens` (input/output token counts).
 
-The dashboard's **Logs** tab displays all this data with expandable attempt details, timing badges, and trigger source indicators.
+The dashboard's **Checks** tab shows, for each check, the result, how the page was loaded, how long it took, who started it and what each attempt found.
 
 ## Cross-Browser Support
 

@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { upsertTrackedProduct, deriveEffectiveStock, buildVariantKey } from './upsert-product';
+import {
+  upsertTrackedProduct,
+  deriveEffectiveStock,
+  buildVariantKey,
+  findTracked,
+  joinPast,
+} from './upsert-product';
+import { testProduct } from '../test-product';
 import type { ProductObservation } from '../shared/observation';
-import type { TrackedProduct } from '../shared/types';
+import type { StockStatus, TrackedProduct } from '../shared/types';
 
 function emptySignals(): ProductObservation['detectedSignals'] {
   return {
@@ -290,6 +297,35 @@ it('a new price for a tracked variant ends the note that the page gave none', ()
   expect(updated.product.priceMissingReason).toBeUndefined();
 });
 
+describe('upsertTrackedProduct — a product whose checks are off', () => {
+  const pick = (saved: Partial<TrackedProduct>, classified: StockStatus | null = null) => {
+    const created = upsertTrackedProduct(makeObservation(), [], { mode: 'priced' }, 1, () => 'id');
+    if (created.kind !== 'created') throw new Error(created.kind);
+    const observation = makeObservation({
+      availability: { text: null, selector: null, classified },
+    });
+    const products = [{ ...created.product, ...saved }];
+    const outcome = upsertTrackedProduct(observation, products, { mode: 'priced' }, 2, () => 'id');
+    if (outcome.kind !== 'updated') throw new Error(outcome.kind);
+    return outcome.product;
+  };
+
+  it('is checked again when its page turns out to be there', () => {
+    const product = pick({ pausedReason: 'page_not_found', currentStock: 'discontinued' });
+    expect(product.pausedReason).toBeUndefined();
+    expect(product.currentStock).toBe('unknown');
+  });
+
+  it('stays off when the user paused it or the shop still calls it discontinued', () => {
+    expect(pick({ pausedReason: 'user' }).pausedReason).toBe('user');
+    const discontinued = {
+      pausedReason: 'stock_discontinued',
+      currentStock: 'discontinued',
+    } as const;
+    expect(pick(discontinued, 'discontinued')).toMatchObject(discontinued);
+  });
+});
+
 describe('upsertTrackedProduct — a product saved before its variant ID was read', () => {
   const variant = (id: string | null, size: string) => ({
     ...makeObservation().variant,
@@ -310,6 +346,12 @@ describe('upsertTrackedProduct — a product saved before its variant ID was rea
     expect(outcome).toMatchObject({ kind: 'updated', product: { variantId: '130' } });
   });
 
+  it('is found again when the page does not tell the ID this time', () => {
+    const withId = savedWith(makeObservation({ variant: variant('130', 'M') }));
+    const outcome = track(makeObservation({ variant: variant(null, 'M') }), withId);
+    expect(outcome).toMatchObject({ kind: 'updated', product: { variantId: '130' } });
+  });
+
   it('stays apart from the product tracked without a variant', () => {
     const byIdOnly = { ...variant('131', 'L'), attributes: {} };
     const whole = savedWith(makeObservation({ variant: { ...byIdOnly, id: null } }));
@@ -320,6 +362,44 @@ describe('upsertTrackedProduct — a product saved before its variant ID was rea
     expect(track(makeObservation({ variant: variant('131', 'L') }), savedMedium()).kind).toBe(
       'created'
     );
+  });
+});
+
+describe('upsertTrackedProduct — a price picked for a tracked product', () => {
+  const pick = (saved: Partial<TrackedProduct>, observed: Partial<ProductObservation> = {}) => {
+    const created = upsertTrackedProduct(
+      makeObservation(),
+      [],
+      { mode: 'availability' },
+      1,
+      () => 'id'
+    );
+    if (created.kind !== 'created') throw new Error(created.kind);
+    const products = [{ ...created.product, ...saved }];
+    const observation = makeObservation(observed);
+    const outcome = upsertTrackedProduct(observation, products, { mode: 'priced' }, 2, () => 'id');
+    if (outcome.kind !== 'updated') throw new Error(outcome.kind);
+    return outcome.product;
+  };
+
+  it('starts price tracking when only the stock was tracked', () => {
+    const product = pick({});
+    expect(product).toMatchObject({ originalPrice: 50, currentPrice: 50 });
+    expect(product.trackingMode).toBeUndefined();
+  });
+
+  it('keeps the price that tracking began with', () => {
+    expect(pick({ originalPrice: 80, currentPrice: 60 }).originalPrice).toBe(80);
+  });
+
+  it('ends the wait to report the old target only with a new target or a product in stock', () => {
+    const waiting = { targetPrice: 55, isTargetUnreported: true, currentStock: 'out_of_stock' };
+    const isWaiting = (observed: Partial<ProductObservation>) =>
+      !!pick(waiting as Partial<TrackedProduct>, observed).isTargetUnreported;
+    expect(isWaiting({})).toBe(true);
+    expect(isWaiting({ targetPrice: 40 })).toBe(false);
+    const availability = { text: null, selector: null, classified: 'in_stock' as const };
+    expect(isWaiting({ availability })).toBe(false);
   });
 });
 
@@ -364,5 +444,57 @@ describe('upsertTrackedProduct — availability mode', () => {
       () => 'test-id'
     );
     expect(outcome.kind).toBe('already_tracked');
+  });
+});
+
+describe('findTracked — a shop that names the page in the query', () => {
+  const sizeM = { ...makeObservation().variant, attributes: { size: 'M' } };
+  const tracked = (overrides: Partial<TrackedProduct>) =>
+    testProduct({
+      url: 'https://shop.example/?product=1',
+      variantAttributes: { size: 'M' },
+      ...overrides,
+    });
+  const onPage = (query: string, title: string) =>
+    makeObservation({ url: `https://shop.example/?${query}`, title, variant: sizeM });
+
+  it.each([undefined, '10'])('keeps two products apart (variant ID %s)', (variantId) => {
+    expect(findTracked(onPage('product=2', 'Lamp'), [tracked({ variantId })])).toBeUndefined();
+  });
+
+  it.each(['Oak table', 'Oak table | Shop'])('knows %s under another query', (title) => {
+    const product = tracked({});
+    expect(findTracked(onPage('product=1&color=red', title), [product])).toBe(product);
+  });
+
+  it('knows the product when the page title was saved', () => {
+    const product = tracked({ title: 'Oak table | Shop' });
+    expect(findTracked(onPage('product=1&color=red', 'Oak table'), [product])).toBe(product);
+  });
+});
+
+describe('a price in another currency than before', () => {
+  it('starts the history over when the user picks it', () => {
+    const product = testProduct({
+      url: 'https://example.com/item',
+      currency: 'USD',
+      targetPrice: 85,
+    });
+    const observation = makeObservation({
+      price: { text: '80.00', currency: 'EUR', selector: null, method: 'schema_jsonld' },
+    });
+    upsertTrackedProduct(observation, [product], { mode: 'priced' }, 5, () => 'new');
+    expect(product).toMatchObject({
+      originalPrice: 80,
+      currency: 'EUR',
+      createdAt: 5,
+      priceHistory: [{ price: 80, timestamp: 5 }],
+    });
+    expect(product.targetPrice).toBeUndefined();
+  });
+
+  it('is not joined with the past', () => {
+    const current = testProduct({ currency: 'EUR', originalPrice: 80, createdAt: 5 });
+    expect(joinPast(current, testProduct({ currency: 'USD' }))).toEqual(current);
   });
 });

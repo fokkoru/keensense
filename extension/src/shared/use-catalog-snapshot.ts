@@ -3,15 +3,9 @@ import { getCatalogSnapshot, isCatalogStorageChange } from './storage';
 import { STALE_CHECKING_UI_MS } from '../domain/constants';
 import type { CatalogSnapshot } from './types';
 
-interface UseCatalogSnapshotResult {
-  snapshot: CatalogSnapshot | null;
-  loading: boolean;
-  reload: () => Promise<void>;
-}
-
-export function useCatalogSnapshot(): UseCatalogSnapshotResult {
+/** Null until it is read. */
+export function useCatalogSnapshot(): CatalogSnapshot | null {
   const [snapshot, setSnapshot] = useState<CatalogSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
   const requestIdRef = useRef(0);
   const mountedRef = useRef(true);
   const expiryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -27,7 +21,6 @@ export function useCatalogSnapshot(): UseCatalogSnapshotResult {
       return;
     }
     setSnapshot(nextSnapshot);
-    setLoading(false);
 
     // Schedule a single reload at the moment the oldest active check crosses the
     // staleness threshold, so the indicator self-expires even when no storage
@@ -65,9 +58,5 @@ export function useCatalogSnapshot(): UseCatalogSnapshotResult {
     };
   }, [loadSnapshot]);
 
-  return {
-    snapshot,
-    loading,
-    reload: loadSnapshot,
-  };
+  return snapshot;
 }

@@ -2,9 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TrackedProduct } from '../shared/types';
 import type { PlatformAdapter } from './platform';
 
-const updateProductCalls = vi.hoisted(
-  () => [] as Array<{ id: string; updates: Partial<TrackedProduct> }>
-);
+const saved = vi.hoisted(() => [] as TrackedProduct[]);
 const productsValue = vi.hoisted(() => ({ current: [] as TrackedProduct[] }));
 const permittedUrls = vi.hoisted(() => new Set<string>());
 
@@ -12,8 +10,12 @@ vi.mock('../shared/storage', () => ({
   getProducts: vi.fn(async () => productsValue.current),
   getSettings: vi.fn(async () => ({ tabScrapeBudget: 'balanced' })),
   getStoreProfile: vi.fn(async () => null),
-  updateProduct: vi.fn(async (id: string, updates: Partial<TrackedProduct>) => {
-    updateProductCalls.push({ id, updates });
+  changeProduct: vi.fn(async (id: string, change: (stored: TrackedProduct) => TrackedProduct) => {
+    const stored = productsValue.current.find((p) => p.id === id);
+    if (!stored) return null;
+    const product = change(stored);
+    saved.push(product);
+    return product;
   }),
 }));
 
@@ -33,6 +35,7 @@ vi.mock('./check-lock', () => ({
 
 import { orderForRun, resumePermittedProducts } from './check-runner';
 import { withCheckRunLock } from './check-lock';
+import { hasHostPermission } from './permissions';
 
 function makeBlocked(overrides: Partial<TrackedProduct> = {}): TrackedProduct {
   return {
@@ -84,7 +87,7 @@ describe('orderForRun', () => {
 
 describe('resumePermittedProducts', () => {
   beforeEach(() => {
-    updateProductCalls.length = 0;
+    saved.length = 0;
     permittedUrls.clear();
     vi.mocked(withCheckRunLock).mockClear();
   });
@@ -101,16 +104,15 @@ describe('resumePermittedProducts', () => {
     await resumePermittedProducts(adapter);
 
     // Assert — only p1 flips to active with cleared error and reset counter
-    expect(updateProductCalls).toHaveLength(1);
-    expect(updateProductCalls[0]).toEqual({
-      id: 'p1',
-      updates: {
+    expect(saved).toEqual([
+      {
+        ...productsValue.current[0],
         status: 'active',
         pausedReason: undefined,
         errorMessage: undefined,
         consecutiveErrors: 0,
       },
-    });
+    ]);
 
     // Batch re-check triggered exactly once, queued behind any in-flight run
     expect(vi.mocked(withCheckRunLock)).toHaveBeenCalledTimes(1);
@@ -125,7 +127,7 @@ describe('resumePermittedProducts', () => {
     await resumePermittedProducts(adapter);
 
     // Assert
-    expect(updateProductCalls).toHaveLength(0);
+    expect(saved).toHaveLength(0);
     expect(vi.mocked(withCheckRunLock)).not.toHaveBeenCalled();
   });
 
@@ -140,8 +142,8 @@ describe('resumePermittedProducts', () => {
     await resumePermittedProducts(adapter);
 
     // Assert — resumed and counter reset to 0
-    expect(updateProductCalls).toHaveLength(1);
-    expect(updateProductCalls[0].updates).toMatchObject({ status: 'active', consecutiveErrors: 0 });
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ status: 'active', consecutiveErrors: 0 });
     expect(vi.mocked(withCheckRunLock)).toHaveBeenCalledTimes(1);
   });
 
@@ -156,12 +158,37 @@ describe('resumePermittedProducts', () => {
     await resumePermittedProducts(adapter);
 
     // Assert — status recovers and error clears, but it stays paused
-    expect(updateProductCalls).toHaveLength(1);
-    expect(updateProductCalls[0].updates).toEqual({
-      status: 'active',
-      pausedReason: 'user',
-      errorMessage: undefined,
-      consecutiveErrors: 0,
+    expect(saved).toEqual([
+      {
+        ...productsValue.current[0],
+        status: 'active',
+        pausedReason: 'user',
+        errorMessage: undefined,
+        consecutiveErrors: 0,
+      },
+    ]);
+  });
+
+  it('keeps what the user did while the access was looked up', async () => {
+    const blocked = makeBlocked({ id: 'p1' });
+    productsValue.current = [blocked, makeBlocked({ id: 'gone' })];
+    vi.mocked(hasHostPermission).mockImplementation(async () => {
+      productsValue.current = [{ ...blocked, pausedReason: 'user', targetPrice: 50 }];
+      return true;
     });
+    await resumePermittedProducts(adapter);
+    expect(saved).toMatchObject([{ id: 'p1', pausedReason: 'user', targetPrice: 50 }]);
+  });
+
+  it('changes nothing in a product that was picked again and is no longer blocked', async () => {
+    const blocked = makeBlocked({ id: 'p1' });
+    productsValue.current = [blocked];
+    const picked = { ...blocked, errorMessage: undefined, consecutiveErrors: 2 };
+    vi.mocked(hasHostPermission).mockImplementation(async () => {
+      productsValue.current = [picked];
+      return true;
+    });
+    await resumePermittedProducts(adapter);
+    expect(saved).toEqual([picked]);
   });
 });

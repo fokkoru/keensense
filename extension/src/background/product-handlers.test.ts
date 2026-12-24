@@ -1,25 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TrackedProduct, CheckLogEntry } from '../shared/types';
 import type { ProductObservation } from '../shared/observation';
-import type { ElementSelectedMsg } from '../shared/messages';
+import type { ElementSelectedMsg, TrackAvailabilityMsg } from '../shared/messages';
 import type { PlatformAdapter } from './platform';
 
-const updateProductCalls = vi.hoisted(
-  () => [] as Array<{ id: string; updates: Partial<TrackedProduct> }>
-);
 const addedProducts = vi.hoisted(() => [] as TrackedProduct[]);
 
 vi.mock('../shared/storage', async () => {
   const actual = await vi.importActual<typeof import('../shared/storage')>('../shared/storage');
   return {
     permissionBlockedLogEntry: actual.permissionBlockedLogEntry,
-    getProducts: vi.fn(async () => []),
-    saveProducts: vi.fn(async () => undefined),
-    addProduct: vi.fn(async (p: TrackedProduct) => {
-      addedProducts.push(p);
-    }),
-    updateProduct: vi.fn(async (id: string, updates: Partial<TrackedProduct>) => {
-      updateProductCalls.push({ id, updates });
+    changeProducts: vi.fn(async (change: (products: TrackedProduct[]) => unknown) =>
+      change(addedProducts)
+    ),
+    updateProduct: vi.fn(),
+    changeProduct: vi.fn(async (id: string, change: (stored: TrackedProduct) => TrackedProduct) => {
+      const index = addedProducts.findIndex((p) => p.id === id);
+      if (index === -1) return null;
+      return (addedProducts[index] = change(addedProducts[index]));
     }),
     getStoreProfile: vi.fn(async () => null),
     setStoreAnalysisPending: vi.fn(async () => undefined),
@@ -31,9 +29,8 @@ vi.mock('../shared/storage', async () => {
       chromeAiEnabled: false,
     })),
     saveEnrichment: vi.fn(async () => undefined),
-    getProductLists: vi.fn(async () => []),
-    updateProductList: vi.fn(async () => undefined),
     finalizeCheckLog: vi.fn(async () => undefined),
+    removeRecipe: vi.fn(async () => undefined),
   };
 });
 
@@ -56,8 +53,8 @@ vi.mock('./html-cache', () => ({
   getCachedHtml: vi.fn(() => undefined),
 }));
 
-import { handleElementSelected } from './product-handlers';
-import { finalizeCheckLog } from '../shared/storage';
+import { handleElementSelected, handleTrackAvailability } from './product-handlers';
+import { finalizeCheckLog, removeRecipe } from '../shared/storage';
 import { hasHostPermission } from './permissions';
 
 function makeObservation(overrides: Partial<ProductObservation> = {}): ProductObservation {
@@ -107,9 +104,9 @@ function makeAdapter(): PlatformAdapter {
 
 describe('handleElementSelected — permission marking at creation', () => {
   beforeEach(() => {
-    updateProductCalls.length = 0;
     addedProducts.length = 0;
     vi.mocked(finalizeCheckLog).mockClear();
+    vi.mocked(removeRecipe).mockClear();
     vi.mocked(hasHostPermission).mockReset();
   });
 
@@ -122,10 +119,8 @@ describe('handleElementSelected — permission marking at creation', () => {
     const response = await handleElementSelected(msg, makeAdapter());
 
     // Assert — created and marked blocked
-    expect(response).toEqual({ ok: true, reason: 'created' });
-    const created = addedProducts[0];
-    const stateUpdate = updateProductCalls.find((c) => c.id === created.id);
-    expect(stateUpdate?.updates).toMatchObject({
+    expect(response).toEqual({ ok: true, reason: 'created', isBlocked: true });
+    expect(addedProducts[0]).toMatchObject({
       status: 'error',
       errorMessage: 'permission_required',
     });
@@ -145,12 +140,37 @@ describe('handleElementSelected — permission marking at creation', () => {
     const response = await handleElementSelected(msg, makeAdapter());
 
     // Assert — created without a permission-blocked state or log
-    expect(response).toEqual({ ok: true, reason: 'created' });
-    const created = addedProducts[0];
-    const errorUpdate = updateProductCalls.find(
-      (c) => c.id === created.id && c.updates.errorMessage === 'permission_required'
-    );
-    expect(errorUpdate).toBeUndefined();
+    expect(response).toEqual({ ok: true, reason: 'created', isBlocked: false });
+    expect(addedProducts[0].errorMessage).toBeUndefined();
     expect(vi.mocked(finalizeCheckLog)).not.toHaveBeenCalled();
+  });
+
+  it('keeps a pause that the user made while the access was looked up', async () => {
+    vi.mocked(hasHostPermission).mockResolvedValue(true);
+    const msg = { observation: makeObservation() } as ElementSelectedMsg;
+    await handleElementSelected(msg, makeAdapter());
+    vi.mocked(hasHostPermission).mockImplementation(async () => {
+      addedProducts[0] = { ...addedProducts[0], pausedReason: 'user' };
+      return false;
+    });
+    const response = await handleElementSelected(msg, makeAdapter());
+    expect(response).toMatchObject({ ok: true, reason: 'updated', isBlocked: true });
+    expect(addedProducts[0]).toMatchObject({ status: 'error', pausedReason: 'user' });
+  });
+
+  it('forgets the recipe of the price that the user picked anew', async () => {
+    vi.mocked(hasHostPermission).mockResolvedValue(true);
+    const msg = { observation: makeObservation() } as ElementSelectedMsg;
+    await handleElementSelected(msg, makeAdapter());
+    expect(removeRecipe).not.toHaveBeenCalled();
+    await handleElementSelected(msg, makeAdapter());
+    expect(removeRecipe).toHaveBeenCalledWith(addedProducts[0].id);
+  });
+
+  it('tells that the checks of a product tracked for its stock are blocked', async () => {
+    vi.mocked(hasHostPermission).mockResolvedValue(false);
+    const msg = { observation: makeObservation() } as TrackAvailabilityMsg;
+    const response = await handleTrackAvailability(msg, makeAdapter());
+    expect(response).toEqual({ ok: true, reason: 'created', isBlocked: true });
   });
 });

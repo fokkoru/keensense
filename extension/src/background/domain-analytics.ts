@@ -1,4 +1,4 @@
-import { getStoreProfile, saveStoreProfile, getProducts, getRecipes } from '../shared/storage';
+import { changeStoreProfile, getStoreProfile, getProducts, getRecipes } from '../shared/storage';
 import { isStructurallySimilar, generalizeRecipe } from '../shared/recipe-promotion';
 import { parsePrice, extractDomain } from '../shared/price';
 import type { TrackedProduct, ExtractionMethod, ExtractionRecipe } from '../shared/types';
@@ -50,25 +50,26 @@ async function updateMethodSuccessRates(
   domain: string,
   results: DomainCheckResult[]
 ): Promise<void> {
-  const profile = await getStoreProfile(domain);
-  if (!profile?.intelligence) return;
+  await changeStoreProfile(domain, (profile) => {
+    if (!profile?.intelligence) return null;
 
-  const rates = { ...profile.intelligence.methodSuccessRates };
-  for (const result of results) {
-    if (!result.method) continue;
-    if (!rates[result.method]) rates[result.method] = { results: [], success: 0, total: 0 };
-    const entry = rates[result.method]!;
+    const rates = { ...profile.intelligence.methodSuccessRates };
+    for (const result of results) {
+      if (!result.method) continue;
+      if (!rates[result.method]) rates[result.method] = { results: [], success: 0, total: 0 };
+      const entry = rates[result.method]!;
 
-    entry.results.push(result.succeeded);
-    if (entry.results.length > METHOD_WINDOW_SIZE) {
-      entry.results = entry.results.slice(-METHOD_WINDOW_SIZE);
+      entry.results.push(result.succeeded);
+      if (entry.results.length > METHOD_WINDOW_SIZE) {
+        entry.results = entry.results.slice(-METHOD_WINDOW_SIZE);
+      }
+
+      entry.total = entry.results.length;
+      entry.success = entry.results.filter(Boolean).length;
     }
-
-    entry.total = entry.results.length;
-    entry.success = entry.results.filter(Boolean).length;
-  }
-  profile.intelligence.methodSuccessRates = rates;
-  await saveStoreProfile(domain, profile);
+    profile.intelligence.methodSuccessRates = rates;
+    return profile;
+  });
 }
 
 async function evaluateDomainRecipePromotion(
@@ -76,10 +77,9 @@ async function evaluateDomainRecipePromotion(
   results: DomainCheckResult[]
 ): Promise<void> {
   // Demotion check first: 2 consecutive failures for ANY product → demote
-  for (const result of results) {
-    if (result.domainRecipeFailed) {
-      const profile = await getStoreProfile(domain);
-      if (!profile) return;
+  if (results.some((r) => r.domainRecipeFailed)) {
+    await changeStoreProfile(domain, (profile) => {
+      if (!profile) return null;
       profile.domainRecipeFailureCount = (profile.domainRecipeFailureCount ?? 0) + 1;
       if (profile.domainRecipeFailureCount >= RECIPE_DEMOTION_FAILURES) {
         delete profile.domainRecipe;
@@ -87,24 +87,23 @@ async function evaluateDomainRecipePromotion(
         profile.domainRecipeFailureCount = 0;
         log.info('demoted domain recipe', { domain });
       }
-      await saveStoreProfile(domain, profile);
-      return;
-    }
+      return profile;
+    });
+    return;
   }
 
   // Reset failure count on success
-  const profile = await getStoreProfile(domain);
-  if (!profile) return;
-  if (profile.domainRecipe && profile.domainRecipeFailureCount) {
-    const anyDomainRecipeSuccess = results.some((r) => r.domainRecipeUsed && r.succeeded);
-    if (anyDomainRecipeSuccess) {
-      profile.domainRecipeFailureCount = 0;
-      await saveStoreProfile(domain, profile);
-    }
+  if (results.some((r) => r.domainRecipeUsed && r.succeeded)) {
+    await changeStoreProfile(domain, (profile) =>
+      profile?.domainRecipe && profile.domainRecipeFailureCount
+        ? { ...profile, domainRecipeFailureCount: 0 }
+        : null
+    );
   }
 
   // Skip promotion if domain recipe already exists
-  if (profile.domainRecipe) return;
+  const profile = await getStoreProfile(domain);
+  if (!profile || profile.domainRecipe) return;
 
   // Promotion check: 5+ products with structurally similar recipes, each with 2+ successful runs
   const allProducts = await getProducts();
@@ -128,10 +127,16 @@ async function evaluateDomainRecipePromotion(
 
   // Generalize and save domain recipe
   const domainRecipe = generalizeRecipe(similar);
-  profile.domainRecipe = domainRecipe;
-  profile.domainRecipeConfidence = Math.round((similar.length / eligibleRecipes.length) * 100);
-  profile.domainRecipeFailureCount = 0;
-  await saveStoreProfile(domain, profile);
+  await changeStoreProfile(
+    domain,
+    (stored) =>
+      stored && {
+        ...stored,
+        domainRecipe,
+        domainRecipeConfidence: Math.round((similar.length / eligibleRecipes.length) * 100),
+        domainRecipeFailureCount: 0,
+      }
+  );
   log.info('promoted domain recipe', { domain, similarRecipes: similar.length });
 }
 

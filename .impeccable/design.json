@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-24T21:35:07.010100+00:00",
+  "title": "Design System: KeenSense",
+  "extensions": {
+    "colorMeta": {
+      "brand": {
+        "role": "brand",
+        "displayName": "Brand",
+        "canonical": "#ffdf1b",
+        "dark": "#ffdf1b"
+      },
+      "ink": {
+        "role": "ink",
+        "displayName": "Ink",
+        "canonical": "#0b1437",
+        "dark": "#0b1437"
+      },
+      "deal": {
+        "role": "deal",
+        "displayName": "Deal",
+        "canonical": "#3df0cf",
+        "dark": "#3df0cf"
+      },
+      "alert": {
+        "role": "alert",
+        "displayName": "Alert",
+        "canonical": "#ff5fa8",
+        "dark": "#ff5fa8"
+      },
+      "ground": {
+        "role": "ground",
+        "displayName": "Ground",
+        "canonical": "#fffae0",
+        "dark": "#2b2b2b"
+      },
+      "surface": {
+        "role": "surface",
+        "displayName": "Surface",
+        "canonical": "#ffffff",
+        "dark": "#363636"
+      },
+      "sunken": {
+        "role": "sunken",
+        "displayName": "Sunken",
+        "canonical": "#fff0a3",
+        "dark": "#3d3d3d"
+      },
+      "hover": {
+        "role": "hover",
+        "displayName": "Hover",
+        "canonical": "#ffec8f",
+        "dark": "#474747"
+      },
+      "line": {
+        "role": "line",
+        "displayName": "Line",
+        "canonical": "#e6dfba",
+        "dark": "#585858"
+      },
+      "input-line": {
+        "role": "input-line",
+        "displayName": "Input line",
+        "canonical": "#6b7288",
+        "dark": "#a3a3a3"
+      },
+      "text": {
+        "role": "text",
+        "displayName": "Text",
+        "canonical": "#0b1437",
+        "dark": "#f7f7f7"
+      },
+      "muted": {
+        "role": "muted",
+        "displayName": "Muted",
+        "canonical": "#474d66",
+        "dark": "#cfcfcf"
+      },
+      "danger": {
+        "role": "danger",
+        "displayName": "Danger",
+        "canonical": "#b3261e",
+        "dark": "#ffb3ab"
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Primary",
+        "canonical": "#0b1437",
+        "dark": "#ffdf1b"
+      },
+      "primary-hover": {
+        "role": "primary-hover",
+        "displayName": "Primary hover",
+        "canonical": "#2a3568",
+        "dark": "#ffef8a"
+      },
+      "on-primary": {
+        "role": "on-primary",
+        "displayName": "On primary",
+        "canonical": "#ffdf1b",
+        "dark": "#0b1437"
+      }
+    },
+    "typographyMeta": {
+      "price-hero": {
+        "displayName": "Hero price",
+        "purpose": "The price in the popup."
+      },
+      "price-large": {
+        "displayName": "Large price",
+        "purpose": "A price that may be out of date, in the popup."
+      },
+      "price": {
+        "displayName": "Price",
+        "purpose": "Prices in rows."
+      },
+      "page-title": {
+        "displayName": "Page title",
+        "purpose": "Dashboard pages."
+      },
+      "popup-title": {
+        "displayName": "Popup title",
+        "purpose": "A popup without a product."
+      },
+      "section-title": {
+        "displayName": "Section title",
+        "purpose": "Sections and panes."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Everything else."
+      },
+      "hint": {
+        "displayName": "Hint",
+        "purpose": "Explanations under a name."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating",
+        "value": "0 10px 30px rgb(6 11 31 / 22%)",
+        "purpose": "Menus, the undo bar of the dashboard, the panel in a shop page."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Hover and switches."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "pane",
+        "value": "1180px"
+      },
+      {
+        "name": "lists",
+        "value": "860px"
+      },
+      {
+        "name": "header",
+        "value": "720px"
+      },
+      {
+        "name": "rows",
+        "value": "560px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Price label",
+      "kind": "custom",
+      "refersTo": "price-label",
+      "description": "The price while it is the same or higher.",
+      "html": "<span class=\"ds-price\">$140.00</span>",
+      "css": ".ds-price{font:900 26px/1.15 var(--font-price);display:inline-block;color:var(--text)}"
+    },
+    {
+      "name": "Price label, lower",
+      "kind": "custom",
+      "refersTo": "price-label-lower",
+      "description": "The price while it is below the first one.",
+      "html": "<span class=\"ds-price-lower\">$104.97</span>",
+      "css": ".ds-price-lower{font:900 26px/1.15 var(--font-price);display:inline-block;padding:0 10px 0 22px;background:var(--deal);color:var(--ink);clip-path:polygon(0 50%,12px 0,100% 0,100% 100%,12px 100%)}"
+    },
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "The main action.",
+      "html": "<button class=\"ds-button\">Track this price</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:4px;font:600 15px var(--font);border:0;background:var(--primary);color:var(--on-primary)}.ds-button:hover{background:var(--primary-hover)}.ds-button:focus-visible{outline:2px solid var(--text);outline-offset:2px}"
+    },
+    {
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Any other action.",
+      "html": "<button class=\"ds-secondary\">Check now</button>",
+      "css": ".ds-secondary{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:4px;font:600 15px var(--font);border:1px solid var(--input-line);background:transparent;color:var(--text)}.ds-secondary:hover{background:var(--hover)}.ds-secondary:focus-visible{outline:2px solid var(--text);outline-offset:2px}"
+    },
+    {
+      "name": "Choice",
+      "kind": "chip",
+      "refersTo": "choice",
+      "description": "A list or a period.",
+      "html": "<button class=\"ds-choice\" aria-pressed=\"true\">Birthday ideas</button>",
+      "css": ".ds-choice{min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--text);font:15px var(--font)}.ds-choice:hover{border-color:var(--input-line)}.ds-choice[aria-pressed='true']{border-color:var(--primary);background:var(--primary);color:var(--on-primary)}.ds-choice:focus-visible{outline:2px solid var(--text);outline-offset:2px}"
+    },
+    {
+      "name": "Attention tag",
+      "kind": "custom",
+      "refersTo": "tag-attention",
+      "description": "A product that needs the user.",
+      "html": "<span class=\"ds-tag\">Needs site access</span>",
+      "css": ".ds-tag{padding:3px 8px;background:var(--alert);color:var(--ink);font:600 14px var(--font)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Shop Leaflet",
+    "overview": "A leaflet from a shop prints the price larger than anything else, in ink on bright paper, with a few strong colours that mean something. KeenSense does the same. The price is the largest thing on screen, and beside it stand the first price and its date.\n\nThe owner chose this direction (K2) out of several.",
+    "keyCharacteristics": [
+      "Bright fields of flat colour, and everything on them is ink.",
+      "The colour of the popup is the news: yellow, mint or pink.",
+      "Raised cents, as on a shelf label.",
+      "Halftone pictures in one ink.",
+      "Rows with rules between them, not cards."
+    ],
+    "rules": [
+      {
+        "name": "The Mint Rule",
+        "body": "Mint on a price means \"cheaper than when you added it, and checks still confirm it\". A button, a tab or a badge is never mint. The logo is the one exception: it stands on its own ink tile.",
+        "section": "colors"
+      },
+      {
+        "name": "The Pink Rule",
+        "body": "Pink means \"look at this\". A paused, discontinued or sold-out product is not pink, because the user has nothing to fix.",
+        "section": "colors"
+      },
+      {
+        "name": "The Bright Field Rule",
+        "body": "What stands on yellow, mint or pink gets the class `on-bright`, which turns text, lines and buttons to ink in both themes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Plain Rise Rule",
+        "body": "A higher price and an empty shelf are facts, not errors. They stand in plain text, with an arrow or in words.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "**Do** show the date and the first price next to a price.",
+      "**Do** put the way out beside a problem: \"Allow access\", \"Check again\", \"Pick the price again\".",
+      "**Do** give an empty state the next step, and a whole empty page a picture."
+    ],
+    "donts": [
+      "**Don't** use mint for anything but a lower price, or pink for anything but what the user should look at.",
+      "**Don't** put coloured or white text on yellow, mint or pink. It is always ink.",
+      "**Don't** add amounts in different currencies, or say anything about future prices.",
+      "**Don't** use emoji or characters such as ✓ and ↓ as icons; `extension/src/ui/icons.tsx` has the set."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "ea72d46a5b7df79775bfa585b6f0314539fd0afa6c3ca5aea53936d53a91a730"
+  }
+}

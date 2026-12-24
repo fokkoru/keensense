@@ -3,7 +3,7 @@ import type { AnalyzeStoreResultMsg } from '../shared/messages';
 import type { ProductObservation } from '../shared/observation';
 import {
   getStoreProfile,
-  saveStoreProfile,
+  changeStoreProfile,
   getStoreAnalysisPending,
   setStoreAnalysisPending,
   deleteStoreAnalysisPending,
@@ -99,15 +99,14 @@ export async function runStoreAnalysis(
       }
     }
 
-    const profile = (await getStoreProfile(domain)) ?? {
+    await changeStoreProfile(domain, (stored) => ({
       domain,
       socialProfiles: [],
       hasBusinessId: false,
+      ...stored,
+      intelligence,
       lastUpdatedAt: Date.now(),
-    };
-    profile.intelligence = intelligence;
-    profile.lastUpdatedAt = Date.now();
-    await saveStoreProfile(domain, profile);
+    }));
 
     await deleteStoreAnalysisPending(domain);
     log.info('store intelligence saved', { domain, source: intelligence.analysisSource });

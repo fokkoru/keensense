@@ -6,7 +6,7 @@ import type { StorageData, TrackedProduct } from '../shared/types';
 type Migration = (data: StorageData) => Partial<StorageData> & Record<string, unknown>;
 
 /** The first brings version 1 to 2, the next 2 to 3. Append only: saved data counts on the order. */
-const MIGRATIONS: Migration[] = [repairVariants, countLlmTokens];
+const MIGRATIONS: Migration[] = [repairVariants, countLlmTokens, nameFailures];
 
 /** The version of data that states none: a fresh install, or all data deleted by version 1. */
 const FIRST_VERSION = 1;
@@ -98,4 +98,21 @@ function countLlmTokens(data: StorageData): ReturnType<Migration> {
     changes.llmSpendCents = undefined;
   }
   return changes;
+}
+
+const FAILURE_CODES = ['no_price_found', 'captcha_blocked', 'fetch_failed', 'permission_required'];
+
+/** Version 3 saved the text of the error. Products whose checks stopped would keep it. */
+function nameFailures({ products }: StorageData): Partial<StorageData> {
+  if (!products) return {};
+  return {
+    products: products.map((product) => {
+      const { status, errorMessage } = product;
+      if (status !== 'error' || !errorMessage || FAILURE_CODES.includes(errorMessage)) {
+        return product;
+      }
+      const isPageRead = errorMessage === 'Price element not found';
+      return { ...product, errorMessage: isPageRead ? 'no_price_found' : 'fetch_failed' };
+    }),
+  };
 }

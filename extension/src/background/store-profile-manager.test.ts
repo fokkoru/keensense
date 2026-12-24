@@ -1,15 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SiteTechnicalProfile, StoreProfile } from '../shared/types';
+import type { SiteTechnicalProfile } from '../shared/types';
 
-const storeProfiles = vi.hoisted(() => new Map<string, StoreProfile>());
-
-vi.mock('../shared/storage', () => ({
-  getStoreProfile: vi.fn(async (domain: string) => storeProfiles.get(domain) ?? null),
-  saveStoreProfile: vi.fn(async (domain: string, profile: StoreProfile) => {
-    storeProfiles.set(domain, profile);
-  }),
-}));
-
+import { getStoreProfile } from '../shared/storage';
+import { resetMockChrome } from '../test-setup';
 import {
   ensureStoreProfile,
   maybeUpdateStoreProfile,
@@ -34,7 +27,7 @@ function makeTechnicalProfile(): SiteTechnicalProfile {
 
 describe('store profile manager', () => {
   beforeEach(() => {
-    storeProfiles.clear();
+    resetMockChrome();
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-04-10T12:00:00Z'));
   });
@@ -42,7 +35,7 @@ describe('store profile manager', () => {
   it('allows first metadata enrichment after ensuring a placeholder profile', async () => {
     await ensureStoreProfile('example.com');
 
-    expect(storeProfiles.get('example.com')?.lastUpdatedAt).toBe(0);
+    expect((await getStoreProfile('example.com'))?.lastUpdatedAt).toBe(0);
 
     await maybeUpdateStoreProfile('example.com', {
       siteName: 'Example Store',
@@ -54,7 +47,7 @@ describe('store profile manager', () => {
       },
     });
 
-    expect(storeProfiles.get('example.com')).toMatchObject({
+    expect(await getStoreProfile('example.com')).toMatchObject({
       domain: 'example.com',
       name: 'Example Inc.',
       logoUrl: 'https://example.com/logo.png',
@@ -67,7 +60,7 @@ describe('store profile manager', () => {
   it('allows metadata enrichment after a technical-only placeholder is created', async () => {
     await mergeTechnicalProfile('example.com', makeTechnicalProfile(), false, null);
 
-    expect(storeProfiles.get('example.com')?.lastUpdatedAt).toBe(0);
+    expect((await getStoreProfile('example.com'))?.lastUpdatedAt).toBe(0);
 
     await maybeUpdateStoreProfile('example.com', {
       organization: {
@@ -76,11 +69,22 @@ describe('store profile manager', () => {
       },
     });
 
-    expect(storeProfiles.get('example.com')).toMatchObject({
+    expect(await getStoreProfile('example.com')).toMatchObject({
       domain: 'example.com',
       name: 'Example Inc.',
       contactInfo: { email: 'support@example.com' },
       lastUpdatedAt: Date.now(),
+    });
+  });
+
+  it('keeps both of two changes made at the same time', async () => {
+    await Promise.all([
+      maybeUpdateStoreProfile('example.com', { siteName: 'Example Store' }),
+      mergeTechnicalProfile('example.com', makeTechnicalProfile(), false, null),
+    ]);
+    expect(await getStoreProfile('example.com')).toMatchObject({
+      name: 'Example Store',
+      technical: { platform: 'shopify' },
     });
   });
 });

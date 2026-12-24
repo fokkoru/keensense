@@ -6,7 +6,6 @@ export interface CheckRunContext {
   tabScrapesBudget: number;
   variantTabScrapesBudget: number;
   scrapeGroupId: number | null;
-  deadlineAt: number;
   signal: AbortSignal;
   remainingMs(reserveMs?: number): number;
   throwIfExpired(): void;
@@ -30,7 +29,6 @@ export function createCheckRunContext(
     tabScrapesBudget: tabBudget,
     variantTabScrapesBudget: variantBudget,
     scrapeGroupId: null,
-    deadlineAt,
     signal,
     remainingMs: (reserveMs = 0) => deadlineAt - Date.now() - reserveMs,
     throwIfExpired() {

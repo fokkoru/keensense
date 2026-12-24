@@ -1,10 +1,11 @@
-import { MSG } from '../shared/messages';
+import { MSG, PRICE_CHECK_ALARM } from '../shared/messages';
 import type { Message, DetectOnCurrentTabResponse } from '../shared/messages';
 import { hasNotifications, hasNotificationButtons } from '../shared/browser-capabilities';
 import { getProducts, recoverStaleActiveChecks, getSettings } from '../shared/storage';
 import { extractDomain } from '../shared/price';
+import { dashboardUrl, productHash } from '../ui/product-actions';
 import { migrateStorage } from './migrations';
-import type { ExtensionSettings } from '../shared/types';
+import { clearBadge } from './notifier';
 import type { PlatformAdapter } from './platform';
 import { recoverPendingStoreAnalysis, runStoreAnalysis } from './store-analysis';
 import { handleElementSelected, handleTrackAvailability } from './product-handlers';
@@ -18,8 +19,6 @@ import { createLogger } from '../shared/logger';
 
 const log = createLogger('background-core');
 
-const ALARM_NAME = 'keensense-price-check';
-
 const probeResolvers = new Map<number, (response: DetectOnCurrentTabResponse) => void>();
 const PROBE_TIMEOUT_MS = 3000;
 
@@ -30,7 +29,7 @@ export function registerBackground(adapter: PlatformAdapter) {
 
   chrome.runtime.onInstalled.addListener(async () => {
     const settings = await getSettings();
-    chrome.alarms.create(ALARM_NAME, {
+    chrome.alarms.create(PRICE_CHECK_ALARM, {
       delayInMinutes: 1,
       periodInMinutes: settings.checkIntervalMin,
     });
@@ -41,10 +40,10 @@ export function registerBackground(adapter: PlatformAdapter) {
   });
 
   chrome.runtime.onStartup.addListener(async () => {
-    const alarm = await chrome.alarms.get(ALARM_NAME);
+    const alarm = await chrome.alarms.get(PRICE_CHECK_ALARM);
     if (!alarm) {
       const settings = await getSettings();
-      chrome.alarms.create(ALARM_NAME, {
+      chrome.alarms.create(PRICE_CHECK_ALARM, {
         delayInMinutes: 1,
         periodInMinutes: settings.checkIntervalMin,
       });
@@ -54,7 +53,7 @@ export function registerBackground(adapter: PlatformAdapter) {
   });
 
   chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === ALARM_NAME) {
+    if (alarm.name === PRICE_CHECK_ALARM) {
       recoverPendingStoreAnalysis(adapter).catch((e) =>
         log.debug('store analysis recovery error', { error: String(e) })
       );
@@ -63,17 +62,16 @@ export function registerBackground(adapter: PlatformAdapter) {
   });
 
   chrome.storage.onChanged.addListener(async (changes, area) => {
-    if (area === 'local' && changes.settings?.newValue) {
-      const oldVal = changes.settings.oldValue as ExtensionSettings | undefined;
-      const newVal = changes.settings.newValue as ExtensionSettings;
-      if (!oldVal || oldVal.checkIntervalMin !== newVal.checkIntervalMin) {
-        chrome.alarms.create(ALARM_NAME, {
-          delayInMinutes: newVal.checkIntervalMin,
-          periodInMinutes: newVal.checkIntervalMin,
-        });
-        log.info('updated check interval', { intervalMin: newVal.checkIntervalMin });
-      }
-    }
+    if (area !== 'local' || !changes.settings) return;
+    // Deleted settings count as the defaults.
+    const { checkIntervalMin } = await getSettings();
+    const alarm = await chrome.alarms.get(PRICE_CHECK_ALARM);
+    if (alarm?.periodInMinutes === checkIntervalMin) return;
+    chrome.alarms.create(PRICE_CHECK_ALARM, {
+      delayInMinutes: checkIntervalMin,
+      periodInMinutes: checkIntervalMin,
+    });
+    log.info('updated check interval', { intervalMin: checkIntervalMin });
   });
 
   // Auto-resume blocked products the instant access is granted by any route
@@ -95,7 +93,7 @@ export function registerBackground(adapter: PlatformAdapter) {
 
     switch (msg.type) {
       case MSG.BADGE_CLEAR: {
-        chrome.action.setBadgeText({ text: '' });
+        void clearBadge();
         return false;
       }
 
@@ -287,32 +285,22 @@ export function registerBackground(adapter: PlatformAdapter) {
   });
 
   if (hasNotifications) {
+    // The only button opens the page too.
     if (hasNotificationButtons) {
-      chrome.notifications.onButtonClicked.addListener(async (notificationId, buttonIndex) => {
-        if (buttonIndex === 0) {
-          const match = notificationId.match(
-            /^(?:drop|stock|gone|appeared|discount|changed)-(.+)$/
-          );
-          const productId = match?.[1];
-          if (productId) {
-            const products = await getProducts();
-            const product = products.find((p) => p.id === productId);
-            if (product) chrome.tabs.create({ url: product.url });
-          }
-        }
-      });
+      chrome.notifications.onButtonClicked.addListener(openFromNotification);
     }
-
-    chrome.notifications.onClicked.addListener(async (notificationId) => {
-      const match = notificationId.match(/^(?:drop|stock|gone|appeared|discount|changed)-(.+)$/);
-      const productId = match?.[1];
-      if (productId) {
-        const products = await getProducts();
-        const product = products.find((p) => p.id === productId);
-        if (product) chrome.tabs.create({ url: product.url });
-      }
-    });
+    chrome.notifications.onClicked.addListener(openFromNotification);
   }
+}
+
+/** @internal The page of the product or, when that page is gone, the product in the dashboard. */
+export async function openFromNotification(notificationId: string): Promise<void> {
+  const [, kind, id] =
+    notificationId.match(/^(drop|stock|gone|appeared|discount|changed)-(.+)$/) ?? [];
+  const product = (await getProducts()).find((p) => p.id === id);
+  if (!product) return;
+  const url = kind === 'gone' ? dashboardUrl(productHash(product.id)) : product.url;
+  await chrome.tabs.create({ url });
 }
 
 function assertNever(_: never): false {

@@ -86,7 +86,8 @@ export async function pruneStorage(now: number = Date.now()): Promise<PruneRepor
   return report;
 }
 
-async function getBytesInUse(): Promise<number> {
+/** 0 where the browser cannot tell: Firefox before 144. */
+export async function getBytesInUse(): Promise<number> {
   try {
     if (typeof chrome.storage.local.getBytesInUse === 'function') {
       return await chrome.storage.local.getBytesInUse(null);

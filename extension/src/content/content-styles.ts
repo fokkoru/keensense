@@ -1,79 +1,80 @@
 export const CONTENT_SHADOW_CSS = `
-    .keensense-banner {
-      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-      background: var(--surface);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 12px 20px;
-      font-family: var(--font-sans);
-      font-size: 14px;
-      line-height: 1.4;
-      -webkit-font-smoothing: antialiased;
-      border-radius: var(--radius-lg);
-      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-      display: flex; justify-content: center; align-items: center; gap: 12px;
-      pointer-events: auto;
-      z-index: 2147483647;
-      transition: top 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-                  bottom 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-                  opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .keensense-banner--bottom {
-      top: auto;
-      bottom: 16px;
-    }
-    .keensense-banner-store {
-      font-size: 12px;
-      opacity: 0.7;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      white-space: nowrap;
-    }
-    .keensense-banner-store img {
-      width: 16px; height: 16px; border-radius: 2px;
-    }
-    .keensense-banner-text {
-      font-weight: 500;
-      opacity: 0.9;
-    }
-    .keensense-banner-move {
-      background: transparent;
-      border: none;
-      color: var(--text-muted);
-      font-family: var(--font-sans);
-      font-size: 11px;
-      font-weight: 500;
-      padding: 4px 8px;
-      cursor: pointer;
-      pointer-events: auto;
-      white-space: nowrap;
-      border-radius: var(--radius-sm);
-      transition: color 0.15s ease, background 0.15s ease;
-    }
-    .keensense-banner-move:hover {
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.08);
-    }
-    .keensense-overlay {
-      position: fixed; pointer-events: none;
-      border: 2px solid var(--accent);
-      background: color-mix(in srgb, var(--accent) 15%, transparent);
-      border-radius: var(--radius-sm);
-      box-shadow: 0 0 0 1px rgba(255,255,255,0.2), 0 4px 12px color-mix(in srgb, var(--accent) 20%, transparent);
-      transition: all 0.1s ease-out;
-      z-index: 2147483646;
-      display: none;
-    }
-    .keensense-tooltip {
-      position: fixed; background: var(--surface-raised); color: var(--text);
-      padding: 6px 10px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500;
-      pointer-events: none; z-index: 2147483647;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.2); border: 1px solid var(--border);
-      max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      display: none;
-    }
-  `;
+  .panel {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    width: max-content;
+    max-width: min(640px, calc(100vw - 32px));
+    padding: 12px 12px 12px 18px;
+    transform: translateX(-50%);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--brand);
+    box-shadow: var(--shadow);
+    font: 15px/1.4 var(--font);
+    text-align: left;
+    pointer-events: auto;
+  }
+  .panel.is-low {
+    top: auto;
+    bottom: 16px;
+  }
+  .panel-text {
+    flex: 1 1 200px;
+  }
+  .panel-text b {
+    display: block;
+    font-weight: 900;
+    font-size: 17px;
+    line-height: 1.25;
+  }
+  .panel-tools {
+    display: flex;
+  }
+  .panel-tools .is-up {
+    transform: rotate(180deg);
+  }
+  .highlight {
+    position: fixed;
+    border: 3px solid var(--ink);
+    outline: 3px solid var(--brand);
+    pointer-events: none;
+  }
+  .readout {
+    position: fixed;
+    max-width: 260px;
+    padding: 2px 10px;
+    overflow: hidden;
+    border: 2px solid var(--ink);
+    background: #fff;
+    color: var(--ink);
+    font: 14px/1.6 var(--font);
+    pointer-events: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The tag that KeenSense would put on this price. The dark edge shows it on any page. */
+  .readout.is-price {
+    isolation: isolate;
+    padding: 4px 14px 4px 28px;
+    border: 0;
+    background: var(--ink);
+    clip-path: polygon(0 50%, 16px 0, 100% 0, 100% 100%, 16px 100%);
+    font: 900 26px/1.2 var(--font-price);
+  }
+  .readout.is-price::before {
+    position: absolute;
+    inset: 3px 3px 3px 5px;
+    z-index: -1;
+    background: var(--brand);
+    clip-path: polygon(0 50%, 13px 0, 100% 0, 100% 100%, 13px 100%);
+    content: '';
+  }
+  [hidden] {
+    display: none;
+  }
+`;

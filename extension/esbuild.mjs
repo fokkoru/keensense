@@ -4,14 +4,7 @@ import { resolve, relative, sep } from 'node:path';
 
 const isWatch = process.argv.includes('--watch');
 
-const DASHBOARD_PARTIALS = [
-  'shell.css',
-  'settings.css',
-  'products.css',
-  'stores.css',
-  'lists.css',
-  'logs.css',
-];
+const DASHBOARD_PARTIALS = ['shell.css', 'products.css', 'stores.css', 'logs.css', 'settings.css'];
 
 function assembleDashboardCss(outdir) {
   const chunks = [];
@@ -29,9 +22,7 @@ function assembleDashboardCss(outdir) {
 }
 
 function transformThemeForShadow(css) {
-  // Drop everything before the first :root (the @font-face blocks use relative
-  // URLs that won't resolve from a content-script Shadow DOM injected into a
-  // host page; theme.ts ships its own @font-face with chrome.runtime.getURL).
+  // Chrome ignores the @font-face rules above the first :root in a shadow tree.
   const fromRoot = css.slice(css.indexOf(':root'));
   return fromRoot
     .replace(/:root\[data-theme='dark'\]/g, ":host([data-page-theme='dark'])")
@@ -47,8 +38,8 @@ const themeShadowInject = {
     build.onLoad({ filter: THEME_TS_PATTERN }, (args) => {
       const themeTs = readFileSync(args.path, 'utf8');
       const themeCss = readFileSync(THEME_CSS_PATH, 'utf8');
-      const contents = themeTs.replace('/* @__SHADOW_THEME__ */', () =>
-        transformThemeForShadow(themeCss)
+      const contents = themeTs.replace("'@__SHADOW_THEME__'", () =>
+        JSON.stringify(transformThemeForShadow(themeCss))
       );
       return { contents, loader: 'ts', watchFiles: [THEME_CSS_PATH] };
     });
@@ -77,7 +68,6 @@ function copyStatic(outdir, browser) {
       const rel = relative(STATIC_ROOT, src).split(sep).join('/');
       if (rel === '') return true;
       if (rel.startsWith('manifest.')) return false;
-      if (rel === 'dashboard.css') return false;
       if (rel === 'dashboard' || rel.startsWith('dashboard/')) return false;
       if ((browser === 'firefox' || browser === 'safari') && rel.endsWith('offscreen.html'))
         return false;

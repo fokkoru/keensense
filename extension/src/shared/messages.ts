@@ -28,6 +28,9 @@ export const MSG = {
   LLM_STORAGE: 'LLM_STORAGE',
 } as const;
 
+/** The alarm that the background sets. The popup reads when it goes off next. */
+export const PRICE_CHECK_ALARM = 'keensense-price-check';
+
 export interface PickElementMsg {
   type: typeof MSG.PICK_ELEMENT;
 }
@@ -48,6 +51,9 @@ export interface ElementSelectedMsg {
 export interface ElementSelectedResponse {
   ok: boolean;
   reason: 'created' | 'updated' | 'already_tracked' | 'invalid_price';
+  isPaused?: boolean;
+  /** The product is saved, but the browser gives no access to the shop, so checks cannot run. */
+  isBlocked?: boolean;
 }
 
 export interface ScrapePriceMsg {
@@ -118,6 +124,7 @@ export interface TrackAvailabilityMsg {
 export interface TrackAvailabilityResponse {
   ok: boolean;
   reason: 'created' | 'already_tracked';
+  isBlocked?: boolean;
 }
 
 export interface AnalyzeStoreMsg {

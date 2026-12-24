@@ -1,286 +1,273 @@
-import { Fragment } from 'preact';
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type {
-  TrackedProduct,
+  CatalogSnapshot,
+  ExtractionMethod,
   StoreProfile,
-  StoreAnalysisPending,
-  CheckLogEntry,
+  TrackedProduct,
 } from '../../shared/types';
-import { setStoreAnalysisPending, saveStoreProfile } from '../../shared/storage';
 import { MSG } from '../../shared/messages';
-import { extractDomain } from '../../shared/price';
-import {
-  analysisSourceToTier,
-  bestMethod,
-  storeLogoColor,
-  successRatePct,
-  avgCheckDurationMs,
-  healthBucket,
-  tierMatches,
-  type TierFilter,
-} from '../store-formatters';
-import { StoreDetailPanel } from './StoreDetailPanel';
-import { useCheckLogs } from '../hooks/use-check-logs';
-import { navigateHash } from '../tabs';
-import { LogsIcon } from '../../popup/components/shared/icons';
+import { changeStoreProfile, setStoreAnalysisPending } from '../../shared/storage';
+import { SOURCE_LABELS } from '../../shared/extraction-labels';
+import { groupByDomain } from '../../shared/price';
+import { Art } from '../../ui/Art';
+import { ChevronIcon, CloseIcon, RefreshIcon } from '../../ui/icons';
+import { PriceLabel } from '../../ui/PriceLabel';
+import { Thumb } from '../../ui/Thumb';
+import { variantLabel } from '../../ui/product-text';
+import { formatDate } from '../../ui/time';
+import { returnPolicyText, storeKind, successRate } from '../store-facts';
+import { hashLink } from '../tabs';
+import { Facts } from './Facts';
 
 interface StoresPanelProps {
-  storeProfiles: Record<string, StoreProfile>;
-  products: TrackedProduct[];
-  storeAnalysisPending: Record<string, StoreAnalysisPending>;
-  selectedDomain: string | null;
+  snapshot: CatalogSnapshot;
+  selected: string | null;
   search: string;
-  onSelectDomain: (domain: string) => void;
-  onCloseDomain: () => void;
 }
 
-export function StoresPanel({
-  storeProfiles,
-  products,
-  storeAnalysisPending,
-  selectedDomain,
-  search,
-  onSelectDomain,
-  onCloseDomain,
-}: StoresPanelProps) {
-  const storeEntries = Object.entries(storeProfiles);
-  const triggerRef = useRef<HTMLDivElement>(null);
-  const [tierFilter, setTierFilter] = useState<TierFilter>('all');
-  const allLogs = useCheckLogs();
+export function StoresPanel({ snapshot, selected, search }: StoresPanelProps) {
+  const { storeProfiles, products, storeAnalysisPending } = snapshot;
+  const byDomain = groupByDomain(products);
+  const all = Object.entries(storeProfiles);
+  const query = search.toLowerCase();
+  const shown = all
+    .filter(([domain, { name = '' }]) => `${name} ${domain}`.toLowerCase().includes(query))
+    .map(([domain, profile]) => ({ domain, profile, count: byDomain.get(domain)?.length ?? 0 }))
+    .sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain));
 
-  const productDomain = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const p of products) map.set(p.id, extractDomain(p.url));
-    return map;
-  }, [products]);
-
-  const logsByDomain = useMemo(() => {
-    const map = new Map<string, CheckLogEntry[]>();
-    for (const log of allLogs) {
-      const domain = productDomain.get(log.productId);
-      if (!domain) continue;
-      const list = map.get(domain) ?? [];
-      list.push(log);
-      map.set(domain, list);
-    }
-    return map;
-  }, [allLogs, productDomain]);
-
-  const tierCounts = useMemo(() => {
-    let tier1 = 0;
-    let fallback = 0;
-    for (const [, profile] of storeEntries) {
-      const src = profile.intelligence?.analysisSource;
-      if (src === 'heuristic') tier1++;
-      else if (src) fallback++;
-    }
-    return { tier1, fallback };
-  }, [storeEntries]);
-
-  const filteredEntries = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return storeEntries.filter(([domain, profile]) => {
-      if (!tierMatches(profile.intelligence, tierFilter)) return false;
-      if (!q) return true;
-      return domain.toLowerCase().includes(q) || (profile.name?.toLowerCase().includes(q) ?? false);
-    });
-  }, [storeEntries, search, tierFilter]);
-
-  async function handleReanalyze(domain: string, profile: StoreProfile) {
-    delete profile.intelligence;
-    await saveStoreProfile(domain, profile);
-    const domainProducts = products.filter((p) => extractDomain(p.url) === domain);
-    const productUrl = domainProducts[0]?.url ?? `https://${domain}`;
-    await setStoreAnalysisPending(domain, {
-      startedAt: Date.now(),
-      productUrl,
-      triggeredBy: 'tracking',
-      retryCount: 0,
-    });
-    chrome.runtime.sendMessage({ type: MSG.REANALYZE_STORE, domain }).catch(() => {});
-  }
-
-  async function handleSaveNotes(domain: string, profile: StoreProfile, notes: string) {
-    await saveStoreProfile(domain, { ...profile, notes });
-  }
-
-  if (storeEntries.length === 0) {
+  if (all.length === 0) {
     return (
-      <div class="empty-state">
-        <div class="empty-title">No stores yet</div>
-        <div class="empty-desc">Store profiles are auto-detected when you track products.</div>
+      <div class="empty has-art">
+        <h1>No stores yet</h1>
+        <p>A store appears here when you track the first product from it.</p>
+        <Art name="shop" />
       </div>
     );
   }
 
-  const selectedProfile = selectedDomain ? storeProfiles[selectedDomain] : null;
-  const selectedDomainProducts = selectedDomain
-    ? products.filter((p) => extractDomain(p.url) === selectedDomain)
-    : [];
-
-  const COLS = 3;
-  const rows: (typeof filteredEntries)[] = [];
-  for (let i = 0; i < filteredEntries.length; i += COLS) {
-    rows.push(filteredEntries.slice(i, i + COLS));
-  }
+  const open = selected === null ? undefined : storeProfiles[selected];
 
   return (
-    <div class="sx-wrap">
-      <div>
-        <div class="dash-toolbar">
-          <div class="sx-filters">
-            <button
-              class={`sx-chip ${tierFilter === 'all' ? 'active' : ''}`}
-              onClick={() => setTierFilter('all')}
-            >
-              <span class="sx-chip-dot sx-chip-dot--cyan" />
-              {storeEntries.length} <strong>stores</strong>
-            </button>
-            <button
-              class={`sx-chip ${tierFilter === 'tier-1' ? 'active' : ''}`}
-              onClick={() => setTierFilter('tier-1')}
-            >
-              <span class="sx-chip-dot sx-chip-dot--green" />
-              {tierCounts.tier1} <strong>tier 1</strong>
-            </button>
-            <button
-              class={`sx-chip ${tierFilter === 'fallback' ? 'active' : ''}`}
-              onClick={() => setTierFilter('fallback')}
-            >
-              <span class="sx-chip-dot sx-chip-dot--hot" />
-              {tierCounts.fallback} <strong>fallback</strong>
-            </button>
+    <div class={`stores${open ? ' has-detail' : ''}`}>
+      <section>
+        <header class="panel-header">
+          <h1>Stores</h1>
+        </header>
+        {shown.length === 0 ? (
+          <div class="empty">
+            <h2>No store matches “{search}”</h2>
           </div>
-        </div>
-        <div class="sx-expand-grid">
-          {rows.map((row, ri) => {
-            const rowOpen = row.find(([d]) => d === selectedDomain);
-            return (
-              <Fragment key={ri}>
-                <div class="sx-row">
-                  {row.map(([domain, profile]) => renderCard(domain, profile))}
-                  {row.length < COLS &&
-                    Array.from({ length: COLS - row.length }).map((_, i) => (
-                      <div key={`pad-${i}`} class="sx-pad" />
-                    ))}
-                </div>
-                {rowOpen && selectedDomain && selectedProfile && (
-                  <StoreDetailPanel
-                    domain={selectedDomain}
-                    profile={selectedProfile}
-                    products={selectedDomainProducts}
-                    isPending={!!storeAnalysisPending[selectedDomain]}
-                    onClose={onCloseDomain}
-                    onReanalyze={() => handleReanalyze(selectedDomain, { ...selectedProfile })}
-                    onViewLogs={() => navigateHash('logs', { host: selectedDomain })}
-                    onSaveNotes={(notes) => handleSaveNotes(selectedDomain, selectedProfile, notes)}
-                    triggerRef={triggerRef}
-                  />
-                )}
-              </Fragment>
-            );
-          })}
-        </div>
-      </div>
+        ) : (
+          <table class="store-table">
+            <thead>
+              <tr>
+                <th>Store</th>
+                <th>Products</th>
+                <th>Checks that found a price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map(({ domain, profile, count }) => {
+                const rate = successRate(profile);
+                return (
+                  <tr key={domain} class={domain === selected ? 'is-open' : undefined}>
+                    <td>
+                      <Thumb src={profile.logoUrl} name={profile.name ?? domain} />
+                      <a
+                        id={`store-${domain}`}
+                        href={hashLink('stores', { store: domain })}
+                        aria-current={domain === selected ? 'true' : undefined}
+                      >
+                        {profile.name ?? domain}
+                      </a>
+                      <span class="hint">
+                        {[profile.name && domain, storeKind(profile)].filter(Boolean).join(', ')}
+                      </span>
+                    </td>
+                    <td>{count}</td>
+                    <td>{rate === null ? 'None yet' : `${rate}%`}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+      {open && selected !== null && (
+        <StoreDetail
+          key={selected}
+          domain={selected}
+          profile={open}
+          products={byDomain.get(selected) ?? []}
+          isAnalysing={selected in storeAnalysisPending}
+        />
+      )}
     </div>
   );
+}
 
-  function renderCard(domain: string, profile: StoreProfile) {
-    const intelligence = profile.intelligence;
-    const technical = profile.technical;
-    const storeProducts = products.filter((p) => extractDomain(p.url) === domain);
-    const isPending = !!storeAnalysisPending[domain];
-    const tier = intelligence ? analysisSourceToTier(intelligence.analysisSource) : null;
-    const success = successRatePct(technical);
-    const health = healthBucket(success);
-    const avgMs = avgCheckDurationMs(logsByDomain.get(domain) ?? []);
-    const hasMethodRates = intelligence && Object.keys(intelligence.methodSuccessRates).length > 0;
-    const initial = (profile.name ?? domain).charAt(0).toUpperCase();
-    const isOpen = selectedDomain === domain;
+interface StoreDetailProps {
+  domain: string;
+  profile: StoreProfile;
+  products: TrackedProduct[];
+  isAnalysing: boolean;
+}
 
-    return (
-      <div
-        key={domain}
-        class={`store-card${isOpen ? ' open' : ''}`}
-        role="button"
-        tabIndex={0}
-        ref={isOpen ? triggerRef : undefined}
-        onClick={() => (isOpen ? onCloseDomain() : onSelectDomain(domain))}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            if (isOpen) onCloseDomain();
-            else onSelectDomain(domain);
-          }
-        }}
-      >
-        <div class="store-card-head">
-          <div
-            class="store-card-logo"
-            style={{ background: storeLogoColor(domain) }}
-            aria-hidden="true"
-          >
-            {profile.logoUrl ? (
-              <img src={profile.logoUrl} alt="" width={36} height={36} />
-            ) : (
-              initial
-            )}
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div class="store-card-title">{profile.name ?? domain}</div>
-            <div class="store-card-sub">{domain}</div>
-          </div>
-          {health && (
-            <div class={`sx-health sx-health-${health}`}>
-              <span class="sx-health-dot" />
-              <span class="tabular">{success!.toFixed(1)}%</span>
-            </div>
+function StoreDetail({ domain, profile, products, isAnalysing }: StoreDetailProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    headingRef.current?.focus();
+    return () => document.getElementById(`store-${domain}`)?.focus();
+  }, []);
+
+  const { contactInfo } = profile;
+  const facts: [string, string | undefined][] = [
+    ['Kind', storeKind(profile)],
+    ['Returns', returnPolicyText(profile)],
+    ['Email', contactInfo?.email],
+    ['Phone', contactInfo?.telephone],
+    ['Address', contactInfo?.address],
+  ];
+
+  return (
+    <article class="detail">
+      <header class="detail-header">
+        <Thumb src={profile.logoUrl} name={profile.name ?? domain} />
+        <div>
+          <h2 ref={headingRef} tabIndex={-1}>
+            {profile.name ?? domain}
+          </h2>
+          <p class="hint">
+            <a href={`https://${domain}`} target="_blank">
+              {domain}
+            </a>
+          </p>
+        </div>
+        <a class="icon-button" href={hashLink('stores')} aria-label="Close" title="Close">
+          <CloseIcon />
+        </a>
+      </header>
+
+      <Facts facts={facts} />
+
+      <section>
+        <h3>Products</h3>
+        {products.length === 0 && <p class="hint">You track nothing from this store now.</p>}
+        <ul class="linked-products">
+          {products.map((product) => (
+            <li key={product.id}>
+              <a href={hashLink('products', { id: product.id })}>{product.title}</a>
+              <span class="hint">{variantLabel(product)}</span>
+              <PriceLabel product={product} />
+            </li>
+          ))}
+        </ul>
+        <div class="detail-actions">
+          {products.length > 1 && (
+            <a class="button is-secondary is-small" href={hashLink('products', { store: domain })}>
+              Show them in Products
+            </a>
           )}
+          <a class="button is-secondary is-small" href={hashLink('logs', { store: domain })}>
+            Show the checks
+          </a>
         </div>
+      </section>
 
-        {isPending && (
-          <div class="analyzing-indicator">
-            <div class="analyzing-spinner" />
-            Analyzing store...
-          </div>
-        )}
+      <Notes domain={domain} saved={profile.notes ?? ''} />
 
-        <div class="sx-card-kpis">
-          <div class="sx-kpi">
-            <div class="sx-kpi-val tabular">{storeProducts.length}</div>
-            <div class="sx-kpi-lbl">Tracked</div>
-          </div>
-          <div class="sx-kpi">
-            <div class="sx-kpi-val tabular">
-              {avgMs != null ? avgMs : '—'}
-              {avgMs != null && <span class="sx-kpi-unit">ms</span>}
-            </div>
-            <div class="sx-kpi-lbl">Avg check</div>
-          </div>
-          <div class="sx-kpi">
-            <div class="sx-kpi-val">{intelligence?.currency ?? '—'}</div>
-            <div class="sx-kpi-lbl">Currency</div>
-          </div>
-        </div>
+      <details class="technical">
+        <summary>
+          <ChevronIcon size={16} />
+          How KeenSense reads this store
+        </summary>
+        <Technical profile={profile} />
+        <button
+          type="button"
+          class={`button is-secondary is-small${isAnalysing ? ' is-spinning' : ''}`}
+          disabled={isAnalysing}
+          onClick={() => void analyse(domain, products[0]?.url)}
+        >
+          <RefreshIcon size={16} />
+          {isAnalysing ? 'Reading the store' : 'Read the store again'}
+        </button>
+      </details>
+    </article>
+  );
+}
 
-        <div class="store-card-foot">
-          {tier && <span class={`tier-badge ${tier.className}`}>{tier.label}</span>}
-          {technical?.platform && <span class="sx-foot-plat">{technical.platform}</span>}
-          {hasMethodRates && intelligence && (
-            <span class="sx-foot-method">{bestMethod(intelligence.methodSuccessRates)}</span>
-          )}
-          <button
-            class="store-card-logs"
-            title="View logs for this store"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigateHash('logs', { host: domain });
-            }}
-          >
-            <LogsIcon size={12} />
-          </button>
-        </div>
-      </div>
-    );
+async function analyse(domain: string, productUrl = `https://${domain}`) {
+  await setStoreAnalysisPending(domain, {
+    startedAt: Date.now(),
+    productUrl,
+    triggeredBy: 'tracking',
+    retryCount: 0,
+  });
+  await chrome.runtime.sendMessage({ type: MSG.REANALYZE_STORE, domain });
+}
+
+function Notes({ domain, saved }: { domain: string; saved: string }) {
+  // Undefined until the user types: another tab may change the saved notes meanwhile.
+  const [draft, setDraft] = useState<string>();
+  useEffect(() => setDraft((current) => (current === saved ? undefined : current)), [saved]);
+
+  async function save() {
+    if (draft === undefined || draft === saved) return;
+    await changeStoreProfile(domain, (stored) => stored && { ...stored, notes: draft });
   }
+  const latestSave = useRef(save);
+  latestSave.current = save;
+  // Leaving the page of the store removes the field without a blur event.
+  useEffect(() => () => void latestSave.current(), []);
+
+  return (
+    <section>
+      <label>
+        <h3>Your notes</h3>
+        <textarea
+          rows={3}
+          value={draft ?? saved}
+          placeholder="Shipping costs, promo codes, how returns went"
+          onInput={(e) => setDraft(e.currentTarget.value)}
+          onBlur={() => void save()}
+        />
+      </label>
+    </section>
+  );
+}
+
+function Technical({ profile }: { profile: StoreProfile }) {
+  const { technical, intelligence } = profile;
+  const facts: [string, string | undefined][] = [
+    ['Platform', technical?.platform ?? undefined],
+    ['Framework', technical?.framework ?? undefined],
+    ['CDN', technical?.cdn ?? undefined],
+    ['Bot protection', technical?.botProtection.join(', ')],
+    [
+      'Direct requests',
+      technical && (technical.backgroundFetchBlocked ? 'blocked, pages open in a tab' : 'allowed'),
+    ],
+    ['Last read', intelligence && formatDate(intelligence.operationalAnalyzedAt)],
+  ];
+  const methods = Object.entries(intelligence?.methodSuccessRates ?? {});
+  return (
+    <>
+      <Facts facts={facts} />
+      {methods.length > 0 && (
+        <table class="history">
+          <caption>Where prices were found, in the latest checks</caption>
+          <tbody>
+            {methods.map(([method, rate]) => (
+              <tr key={method}>
+                <td>{SOURCE_LABELS[method as ExtractionMethod]}</td>
+                <td>
+                  {rate.success} of {rate.total}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
 }

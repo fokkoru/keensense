@@ -124,6 +124,15 @@ describe('parseMoney', () => {
     ["CHF 1'234.56", 1234.56],
     ['₹1,23,456.78', 123456.78],
     ['1427', 1427],
+    ['€49.99 incl. VAT', 49.99],
+    ['€ 49,99 inkl. MwSt.', 49.99],
+    ['1.249,00 € zzgl. Versand', 1249],
+    ['Rs. 1,299.00', 1299],
+    ['Rs.1,299', 1299],
+    ['S/. 149.90', 149.9],
+    ['Now only $20.50.', 20.5],
+    ['49\n.\n99', 49.99],
+    ['$.99', 0.99],
   ])('parses %s → %s without context', (text, expected) => {
     expect(parseMoney(text).amount).toBe(expected);
   });
@@ -212,6 +221,19 @@ describe('formatPrice', () => {
   it('formats zero', () => {
     expect(formatPrice(0, '$')).toBe('$0.00');
   });
+
+  it.each([
+    [7380, '$', '$7,380.00'],
+    [29.99, 'USD', '$29.99'],
+    [1249.5, 'EUR', '€1,249.50'],
+    [12800, '¥', '¥12,800'],
+    [12800, 'JPY', '¥12,800'],
+    [32000, '₩', '₩32,000'],
+    [5, 'A$', 'A$5.00'],
+    [5, '', '5.00'],
+  ])('formats %s %s as %s', (price, currency, expected) => {
+    expect(formatPrice(price, currency)).toBe(expected);
+  });
 });
 
 describe('normalizeUrl', () => {
@@ -255,6 +277,10 @@ describe('normalizeUrl', () => {
 });
 
 describe('inferIsoCurrency', () => {
+  it('finds the code after a word that looks like one', () => {
+    expect(inferIsoCurrency('NOW 5 CHF', null)).toBe('CHF');
+  });
+
   it.each([
     ['CA$179', 'CAD'],
     ['AU$179', 'AUD'],
@@ -334,4 +360,24 @@ describe('inferIsoCurrency', () => {
   it('prefixed symbols beat the bare $ ambiguous match', () => {
     expect(inferIsoCurrency('R$ 99', docWithLang('en-US'))).toBe('BRL');
   });
+});
+
+describe('a currency written as its code', () => {
+  it.each([
+    ['USD 49.99', 'USD', 49.99],
+    ['49,90 CHF', 'CHF', 49.9],
+    ['CHF49.90', 'CHF', 49.9],
+    ['KWD 1.250', 'KWD', 1.25],
+    ['Now 49.99 PLN', 'PLN', 49.99],
+  ])('is read from %s', (text, currency, amount) => {
+    expect(inferIsoCurrency(text, null)).toBe(currency);
+    expect(parseMoney(text)).toEqual({ amount, currency });
+  });
+
+  it.each(['SKU 49', 'USD', 'Try 3 months', 'NEWUSD 5', '5 USDT', 'Item 12 (USD)'])(
+    'is not seen in %s',
+    (text) => {
+      expect(inferIsoCurrency(text, null)).toBeNull();
+    }
+  );
 });

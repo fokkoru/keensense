@@ -14,6 +14,7 @@ import {
 import { withPlatformData } from '../shared/platform-data';
 import { deriveVariantFamilyId } from '../shared/variant-family';
 import { extractDomain, inferIsoCurrency } from '../shared/price';
+import { isStatedUnavailable } from '../domain/predicates';
 import { classifyText } from '../shared/availability';
 import type { ExtractionMethod, StorageData, StoreProfile } from '../shared/types';
 import type { ProductObservation, PageSignals } from '../shared/observation';
@@ -207,10 +208,7 @@ export async function gatherProductObservation(
   // `true` may only mean that the option is not marked as disabled.
   const isContradicted = availMulti?.method === 'structured' && availMulti.status !== 'in_stock';
   const confirmed = classifyText(opts.availabilityText ?? '');
-  if (
-    selectedAvailable &&
-    (isContradicted || (confirmed !== 'unknown' && confirmed !== 'in_stock'))
-  ) {
+  if (selectedAvailable && (isContradicted || isStatedUnavailable(confirmed))) {
     selectedAvailable = null;
   }
 

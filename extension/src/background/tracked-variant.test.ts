@@ -1,3 +1,4 @@
+import { productIssue } from '../ui/product-issue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProductEnrichment, TrackedProduct, TriggeredBy } from '../shared/types';
 import type { ScrapePriceResponse } from '../shared/messages';
@@ -8,9 +9,10 @@ const saved = vi.hoisted(() => ({ product: {} as Record<string, unknown> }));
 
 vi.mock('../shared/storage', async () => ({
   ...(await vi.importActual<object>('../shared/storage')),
-  updateProduct: vi.fn(async (_id: string, updates: object) => {
-    Object.assign(saved.product, updates);
-  }),
+  changeProduct: vi.fn(async (_id: string, change: (stored: object) => object) =>
+    Object.assign(saved.product, change(saved.product))
+  ),
+  getProducts: vi.fn(async () => [saved.product]),
   getSettings: vi.fn(async () => ({
     checkIntervalMin: 60,
     priceDropThresholdPct: 5,
@@ -350,7 +352,10 @@ describe('alerts', () => {
     const page = `${ld({ '@type': 'Product', offers: range })}<form class="variations_form cart"
       data-product_variations='${JSON.stringify(variations)}'></form>`;
     await check(page, watch({ variantId: '1' }));
-    await check(ld({ '@type': 'Product', offers: range }), watch({ currentPrice: 90 }));
+    await check(
+      ld({ '@type': 'Product', offers: range }),
+      watch({ currentPrice: 90, priceHistory: [] })
+    );
     expect(alerts).toEqual([]);
   });
 
@@ -397,12 +402,12 @@ describe('a price that is no longer updated', () => {
     expect(draft).toMatchObject({ currentPrice: 90, priceMissingReason: undefined });
   });
 
-  it('is not marked when the variant is listed as sold out without a price', async () => {
+  it('asks for nothing when the variant is listed as sold out without a price', async () => {
     const page = group(
       variant({ size: 'M' }, null, 'OutOfStock'),
       variant({ size: 'L' }, 95, 'InStock')
     );
-    expect((await check(page, tracked)).priceMissingReason).toBeUndefined();
+    expect(productIssue(await check(page, tracked))).toBeNull();
   });
 });
 
@@ -458,6 +463,15 @@ describe('which page a check reads', () => {
   it('is a new tab for a price that only the selected variant shows, also on request', async () => {
     stubTabs();
     await check(range, picked, undefined, 1, 'manual_one');
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('is a new tab for a price in another currency than the saved one', async () => {
+    stubTabs();
+    const page = ld({ '@type': 'Product', offers: { price: 90, priceCurrency: 'EUR' } });
+    await check(page, watch({ currency: 'EUR' }), undefined, 1, 'manual_one');
+    expect(create).not.toHaveBeenCalled();
+    await check(page, watch({ currency: 'USD' }), undefined, 1, 'manual_one');
     expect(create).toHaveBeenCalledTimes(1);
   });
 
