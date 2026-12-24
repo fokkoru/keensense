@@ -13,11 +13,15 @@ const readout = () => getShadowHost()?.shadowRoot?.querySelector('.readout');
 const button = (label: string) =>
   [...getShadowHost()!.shadowRoot!.querySelectorAll('button')].find((b) => b.textContent === label);
 
-/** Returns whether the page would still have got the click. */
-function click(id: string): boolean {
+function pointAt(id: string) {
   const target = document.getElementById(id)!;
   target.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-  return target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  return target;
+}
+
+/** Returns whether the page would still have got the click. */
+function click(id: string): boolean {
+  return pointAt(id).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 }
 
 beforeEach(() => {
@@ -44,6 +48,27 @@ describe('startPicker', () => {
     expect(observation.price).toMatchObject({ text: '€1,249.00', currency: 'EUR' });
     expect(click('price')).toBe(true);
     expect(sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['dollars', 'cents'])('takes the whole price when its %s are clicked', async (part) => {
+    // Some shops hide the point.
+    document.body.innerHTML = `<p>4 left <span id="all"><span>$</span><span id="dollars">379<span
+      style="display: none">.</span></span><span id="cents">99</span></span></p>`;
+    Object.defineProperty(document.getElementById('all'), 'innerText', { value: '$37999' });
+    startPicker();
+    pointAt(part);
+    expect(readout()?.textContent).toBe('$379.99');
+    click(part);
+    await vi.waitFor(() => expect(panelText()).toContain('Tracking at $379.99'));
+    const { price } = sendMessage.mock.calls[0][0].observation;
+    expect(price).toMatchObject({ text: '$379.99', selector: '#all' });
+  });
+
+  it('does not join a number with the price next to it', () => {
+    document.body.innerHTML = '<p><span id="old">499</span> <span>$379.99</span></p>';
+    startPicker();
+    pointAt('old');
+    expect(readout()?.textContent).toBe('499.00');
   });
 
   it('names the option that the page shows, which may not be the one the user meant', async () => {

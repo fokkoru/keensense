@@ -40,7 +40,8 @@ export function startPicker() {
   }
 
   function show(target: Element) {
-    const { top, left, width, height } = target.getBoundingClientRect();
+    const { el, text } = priceAt(target);
+    const { top, left, width, height } = el.getBoundingClientRect();
     highlight.hidden = readout.hidden = false;
     Object.assign(highlight.style, {
       top: `${top - 4}px`,
@@ -49,7 +50,6 @@ export function startPicker() {
       height: `${height + 8}px`,
     });
 
-    const text = extractPriceText(target);
     const price = priceIn(text);
     readout.classList.toggle('is-price', price !== null);
     readout.textContent = price ?? 'No price here';
@@ -102,8 +102,8 @@ export function startPicker() {
   }
 
   async function pick(target: Element) {
-    const text = extractPriceText(target);
-    const selector = generateSelector(target);
+    const { el, text } = priceAt(target);
+    const selector = generateSelector(el);
     if (priceIn(text) === null) {
       const status = classifyText(text);
       if (!isStatedUnavailable(status)) {
@@ -121,7 +121,7 @@ export function startPicker() {
       priceText: text,
       method: 'dom_selector',
       selector,
-      priceElement: target,
+      priceElement: el,
     });
     // The page may show another option than the one whose price the user meant to pick again.
     const option = variantLabel({ variantAttributes: observation.variant.attributes });
@@ -148,6 +148,19 @@ export function startPicker() {
   document.addEventListener('keydown', onKeyDown, options);
   document.addEventListener('scroll', onScroll, options);
   document.addEventListener('click', onClick, options);
+}
+
+/**
+ * What the user means by pointing at `target`. Shops put the cents in an element of their own, and
+ * may hide the point before them, which `innerText` then leaves out.
+ */
+function priceAt(target: Element): { el: Element; text: string } {
+  for (let el: Element | null = target; el; el = el.parentElement) {
+    const text = el.textContent.trim();
+    if (!/^\D*\d[\d.,]*\D*$/.test(text)) break;
+    if (/\d[.,]\d{2}(?!\d)/.test(text) && inferIsoCurrency(text, document)) return { el, text };
+  }
+  return { el: target, text: extractPriceText(target) };
 }
 
 /** The amount as tracking would save it. */
