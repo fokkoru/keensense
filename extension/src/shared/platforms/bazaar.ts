@@ -69,7 +69,7 @@ function readAsin(doc: Document): string {
 function extractVariantPrice(
   doc: Document,
   _html: string,
-  _variantId: string | undefined,
+  variantId: string | undefined,
   _variantAttributes: Record<string, string> | undefined
 ): VariantPriceResult | null {
   // marketplace platform: 1 ASIN = 1 URL = 1 variant. The page always shows the price for the
@@ -91,7 +91,19 @@ function extractVariantPrice(
     currency: doc.querySelector('.a-price-symbol')?.textContent?.trim() ?? null,
     availability,
     listPrice: buy?.listPrice ?? null,
+    attributes: readOptions(doc, variantId),
   };
+}
+
+/** The swatch marked as selected may be that of the option the page was opened with. */
+function readOptions(
+  doc: Document,
+  variantId: string | undefined
+): Record<string, string> | undefined {
+  if (!variantId || readAsin(doc) !== variantId) return undefined;
+  const named = readTwisterRows(doc).filter((s) => s.asin === variantId && s.label);
+  if (named.length === 0) return undefined;
+  return Object.fromEntries(named.map((s) => [s.rowDimension, s.label!]));
 }
 
 interface TwisterSwatch {

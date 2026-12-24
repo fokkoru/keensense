@@ -7,6 +7,8 @@ export interface VariantPriceResult {
   /** `unknown` for a variant whose stock the platform cannot tell. Without it the page's own stock counts. */
   availability?: StockStatus;
   listPrice: string | null;
+  /** The options of the variant, for a product that was saved without them. */
+  attributes?: Record<string, string>;
 }
 
 /** The platform knows that the variant is gone or sold out: other prices on the page are not its own. */

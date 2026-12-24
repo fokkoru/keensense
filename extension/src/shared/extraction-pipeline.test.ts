@@ -126,6 +126,26 @@ describe('runExtraction — platform_data without variant context', () => {
     expect(platformAttempt!.rawData).toBe('default:bazaar');
   });
 
+  it('returns the name of the tracked option, which a product saved without one gets', async () => {
+    const html = `<!DOCTYPE html><html><body>
+      <input id="ASIN" value="B0C1Q937N1">
+      <div id="corePriceDisplay_desktop_feature_div">
+        <span class="a-price priceToPay"><span class="a-offscreen">$179.99</span></span>
+      </div>
+      <ul id="inline-twister-row-size_name">
+        <li data-asin="B0C1Q937N1" data-idxintoggleswatchlist="0"><span class="swatch-title-text">Large</span></li>
+      </ul>
+    </body></html>`;
+
+    const response = await runExtraction({
+      url: 'https://shop.example.com/dp/B0C1Q937N1',
+      html,
+      variantId: 'B0C1Q937N1',
+    });
+
+    expect(response.variantAttributes).toEqual({ size_name: 'Large' });
+  });
+
   it('Bazaar UK buy-box symbol £ is upgraded to GBP via inference', async () => {
     // Arrange — Bazaar UK fixture: platform_data returns symbol "£" → finalize upgrades to GBP
     const html = `<!DOCTYPE html><html lang="en-GB"><body>

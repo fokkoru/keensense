@@ -340,6 +340,21 @@ describe('bazaarPlatform on a page with text swatches and used offers', () => {
     expect(bazaarPlatform.detectVariantState!(doc, PAGE).attributes).toEqual({ size_name: '50"' });
   });
 
+  it('names the tracked option in a check, also when the page marks another one as selected', () => {
+    const { doc, html } = page({ offers: newOffer });
+    doc.querySelector('[data-asin="B0GH5N6M2T"]')!.setAttribute('data-initiallyselected', 'false');
+    doc.querySelector('[data-asin="B0GH5WMC8D"]')!.setAttribute('data-initiallyselected', 'true');
+
+    expect(extract({ doc, html })?.attributes).toEqual({ size_name: '50"' });
+  });
+
+  it('does not name the option in a check when the page is about another one', () => {
+    const { doc, html } = page({ offers: newOffer });
+    doc.querySelector<HTMLInputElement>('#ASIN')!.value = 'B0GH5WMC8D';
+
+    expect(extract({ doc, html })?.attributes).toBeUndefined();
+  });
+
   it('reads the visible price of the new offer when the hidden text is blank', () => {
     const result = extract(page({ offers: newOffer + usedOffer }));
 

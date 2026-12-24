@@ -50,6 +50,7 @@ export function withPlatformData<T extends Omit<ExtractionLog, 'attempts'>>(
       price: amountToText(data.price, currency),
       currency,
       method: 'platform_data',
+      variantAttributes: data.attributes,
       variantMatch: result?.variantMatch,
       listPrice: data.listPrice,
     },
