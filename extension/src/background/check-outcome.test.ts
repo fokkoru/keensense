@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExtensionSettings, TrackedProduct } from '../shared/types';
 import type { ScrapePriceResponse } from '../shared/messages';
 import { checkLogKey, getProducts, removeProduct, updateProduct } from '../shared/storage';
@@ -14,6 +14,7 @@ import { productIssue } from '../ui/product-issue';
 let shown: string[];
 let onShow: () => void;
 let badge: string;
+const realNavigator = navigator;
 
 beforeEach(() => {
   resetMockChrome();
@@ -336,5 +337,37 @@ describe('a product whose checks stopped', () => {
       label: 'Checks stopped',
       detail: `5 checks in a row failed. ${reason}`,
     });
+  });
+});
+
+describe('a check without a connection', () => {
+  const goOffline = async () => void vi.stubGlobal('navigator', { ...navigator, onLine: false });
+  afterEach(() => vi.stubGlobal('navigator', realNavigator));
+
+  it('does not start', async () => {
+    await store({ consecutiveErrors: 4 });
+    const before = await stored();
+    await goOffline();
+    const load = vi.fn(async () => {});
+    await check(new Error('Failed to fetch'), load);
+    expect(load).not.toHaveBeenCalled();
+    expect(await stored()).toEqual(before);
+  });
+
+  it.each<[string, Partial<ScrapePriceResponse> | Error]>([
+    ['the page did not load', { price: null, error: 'Failed to fetch' }],
+    ['the tab showed an error page', { price: null, error: 'no_price_found' }],
+    ['the check broke off', new Error('No tab with id: 7')],
+  ])('is no failure of the product when it was lost and %s', async (_, response) => {
+    await store({ consecutiveErrors: 4 });
+    const before = await stored();
+    await check(response, goOffline);
+    expect(await stored()).toEqual(before);
+  });
+
+  it('counts when the price was read before the connection was lost', async () => {
+    await store({});
+    await check({ price: '80.00' }, goOffline);
+    expect((await stored()).currentPrice).toBe(80);
   });
 });

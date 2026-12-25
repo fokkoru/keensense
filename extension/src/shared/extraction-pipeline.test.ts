@@ -212,6 +212,74 @@ describe('runExtraction — platform_data without variant context', () => {
   });
 });
 
+describe('runExtraction — a price picked on the page', () => {
+  beforeEach(() => {
+    storageMock.getLlmSettings.mockResolvedValue({ llmEnabled: false, chromeAiEnabled: false });
+  });
+
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
+  const data = {
+    '@type': 'Product',
+    offers: { price: 100, priceCurrency: 'EUR', availability: 'InStock' },
+  };
+  const check = (body: string, preferredMethod?: 'dom_selector') =>
+    runExtraction({
+      url: 'https://shop.example.com/lamp',
+      html: `${body}<script type="application/ld+json">${JSON.stringify(data)}</script>`,
+      selector: '#now',
+      preferredMethod,
+    });
+
+  it('is read before the data of the page, which states another one', async () => {
+    expect(await check('<b id="now">€80.00</b>', 'dom_selector')).toMatchObject({
+      price: '€80.00',
+      currency: 'EUR',
+      extractionMethod: 'dom_selector',
+      availability: 'in_stock',
+    });
+  });
+
+  it('gets its currency from the data of the page when it names none', async () => {
+    expect(await check('<b id="now">80.00</b>', 'dom_selector')).toMatchObject({
+      price: '80.00',
+      currency: 'EUR',
+    });
+  });
+
+  it.each(['', '<b id="now">…</b>'])(
+    'is not replaced by that data when it is missing',
+    async (body) => {
+      expect(await check(body, 'dom_selector')).toMatchObject({
+        price: null,
+        error: 'no_price_found',
+      });
+    }
+  );
+
+  it('is read before the price of the platform', async () => {
+    const response = await runExtraction({
+      url: 'https://shop.example.com/dp/B0C1Q937N1',
+      html: `<input id="ASIN" value="B0C1Q937N1"><b id="now">$150.00</b>
+        <div id="corePriceDisplay_desktop_feature_div">
+          <span class="a-price priceToPay"><span class="a-offscreen">$179.99</span></span>
+        </div>`,
+      selector: '#now',
+      preferredMethod: 'dom_selector',
+    });
+    expect(response.price).toBe('$150.00');
+  });
+
+  it('does not count when the data of the page gave the price before', async () => {
+    expect(await check('<b id="now">€80.00</b>')).toMatchObject({
+      price: '100',
+      extractionMethod: 'schema_jsonld',
+    });
+  });
+});
+
 describe('runExtraction — cloud LLM gate', () => {
   afterEach(() => {
     vi.resetAllMocks();

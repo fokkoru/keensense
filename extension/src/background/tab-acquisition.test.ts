@@ -183,6 +183,21 @@ describe('a saved price selector in a tab', () => {
     expect((await extractFromTab(openTab(html, 'S'), 1, params)).price).toBe('$90');
   });
 
+  it('counts in a tab as it does in fetched HTML when the page states another price', async () => {
+    const data = { '@type': 'Product', offers: { price: 100, priceCurrency: 'USD' } };
+    const html = `<html><body><b id="price">$90</b><script type="application/ld+json">
+      ${JSON.stringify(data)}</script></body></html>`;
+    for (const preferredMethod of ['dom_selector', undefined] as const) {
+      const wanted = { url, selector: '#price', preferredMethod };
+      const fromTab = await extractFromTab(openTab(html, 'S'), 1, wanted);
+      const fetched = await runExtraction({ ...wanted, html });
+      expect(fromTab).toMatchObject({
+        price: fetched.price,
+        extractionMethod: fetched.extractionMethod,
+      });
+    }
+  });
+
   it('does not replace what the page says about the tracked variant', async () => {
     const soldOut = page(small, medium({ availability: 'OutOfStock' }));
     expect(await extractFromTab(openTab(soldOut, 'S'), 1, params)).toMatchObject({

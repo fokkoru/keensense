@@ -34,6 +34,8 @@ export interface TrackedProduct {
   url: string;
   title: string;
   selector?: string;
+  /** The user picked a price that the page's data does not state, so checks read the selector first. */
+  isPricePicked?: boolean;
   extractionMethod: ExtractionMethod | null;
   originalPrice: number | null;
   currentPrice: number | null;

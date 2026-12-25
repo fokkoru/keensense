@@ -142,7 +142,7 @@ export async function extractFromTab(
     url: params.url,
     html,
     extractionMethod: 'schema_jsonld',
-    selector: liveResult?.attempts?.length ? undefined : params.selector,
+    selector: params.selector,
     recipe: params.recipe,
     domainRecipe: params.domainRecipe,
     allowLlmRegeneration: params.allowLlmRegeneration,
@@ -157,18 +157,17 @@ export async function extractFromTab(
   const showsTrackedVariant =
     tracked.length > 0 &&
     tracked.every(([name, value]) => liveResult?.selectedAttributes[name] === value);
-  const mayBeAnotherVariant =
-    pipelineResult.trackedVariant &&
-    !(showsTrackedVariant && pipelineResult.trackedVariant === 'unresolved');
-  if (liveResult?.price && parsePrice(liveResult.price) !== null && !mayBeAnotherVariant) {
+  if (
+    pipelineResult.trackedVariant === 'unresolved' &&
+    showsTrackedVariant &&
+    liveResult?.price &&
+    parsePrice(liveResult.price) !== null
+  ) {
     pipelineResult.price = liveResult.price;
     pipelineResult.currency = liveResult.currency ?? pipelineResult.currency;
     pipelineResult.extractionMethod = liveResult.extractionMethod;
     pipelineResult.error = null;
-  }
-
-  if (liveResult?.attempts?.length) {
-    pipelineResult.attempts = [...liveResult.attempts, ...pipelineResult.attempts];
+    pipelineResult.attempts = [...(liveResult.attempts ?? []), ...pipelineResult.attempts];
   }
 
   return pipelineResult;

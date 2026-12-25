@@ -475,6 +475,60 @@ describe('which page a check reads', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  describe('for a price picked on the page, while its data states another one', () => {
+    const data = ld({ '@type': 'Product', offers: { price: 120, priceCurrency: 'USD' } });
+    const lamp = watch({
+      selector: '#price',
+      extractionMethod: 'dom_selector',
+      isPricePicked: true,
+      currentPrice: 80,
+      priceHistory: [{ price: 80, timestamp: Date.now() - 1000 }],
+    });
+
+    it('does not matter: each gives the picked one', async () => {
+      const page = `<b id="price">$80.00</b>${data}`;
+      for (const open of [undefined, page, undefined]) {
+        stubTabs(open);
+        expect((await check(page, lamp)).currentPrice).toBe(80);
+      }
+      expect(alerts).toEqual([]);
+    });
+
+    it('is a new tab when the fetched one lacks it, also on request', async () => {
+      stubTabs();
+      await check(data, lamp, undefined, 1, 'manual_one');
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it('is no new tab when the product is sold out and has no price', async () => {
+      stubTabs();
+      const soldOut = ld({ '@type': 'Product', offers: { availability: 'OutOfStock' } });
+      await check(soldOut, lamp, undefined, 1, 'manual_one');
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('still counts after an AI recipe has read the price in between', async () => {
+      stubTabs();
+      const page = `<b id="price">$80.00</b>${data}`;
+      const after = await check(page, { ...lamp, extractionMethod: 'recipe' });
+      expect(after).toMatchObject({ currentPrice: 80, extractionMethod: 'dom_selector' });
+    });
+
+    // Version 0.1.0 read any product through a selector that it had found by itself.
+    it('gives the price in the data when the user did not pick another one', async () => {
+      stubTabs();
+      const found = { ...lamp, isPricePicked: undefined, selector: '[data-price="80"]' };
+      const after = await check(data, found, undefined, 1);
+      expect(after).toMatchObject({ currentPrice: 120, extractionMethod: 'schema_jsonld' });
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('keeps the last price when no tab may be opened', async () => {
+      stubTabs();
+      expect(await check(data, lamp)).toMatchObject({ currentPrice: 80, isTabCheckDeferred: true });
+    });
+  });
+
   it('remembers that the tab it needed was over the limit', async () => {
     stubTabs();
     const after = await check(range, picked, undefined, 0);

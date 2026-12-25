@@ -89,7 +89,18 @@ export async function checkOnePrice(productId: string, adapter: PlatformAdapter)
   );
 }
 
-export async function checkAllPrices(adapter: PlatformAdapter, triggeredBy: TriggeredBy = 'alarm') {
+/** `ids`: only these products. */
+export async function checkAllPrices(
+  adapter: PlatformAdapter,
+  triggeredBy: TriggeredBy = 'alarm',
+  ids?: Set<string>
+) {
+  // A product whose checks stopped after repeated failures gets another try when the user asks.
+  const isIncluded = (product: TrackedProduct) =>
+    (ids?.has(product.id) ?? true) &&
+    (isCheckable(product) ||
+      (triggeredBy === 'manual_all' && !isPaused(product) && !isPermissionBlocked(product)));
+
   // Run recovery BEFORE acquiring the lock so the stale sweep happens even when
   // the alarm's skip-if-busy acquisition skips the run (e.g. a wedged manual
   // check holding the lock).
@@ -99,7 +110,7 @@ export async function checkAllPrices(adapter: PlatformAdapter, triggeredBy: Trig
     async () => {
       const [products, settings] = await Promise.all([getProducts(), getSettings()]);
       const preset = TAB_SCRAPE_PRESETS[settings.tabScrapeBudget ?? 'balanced'];
-      const active = orderForRun(products.filter(isCheckable), preset);
+      const active = orderForRun(products.filter(isIncluded), preset);
       if (active.length === 0) return;
 
       const ctx = createCheckRunContext(
@@ -129,7 +140,7 @@ export async function checkAllPrices(adapter: PlatformAdapter, triggeredBy: Trig
           }
           // The user may have paused or deleted it since the run began.
           const product = (await getProducts()).find((p) => p.id === id);
-          if (!product || !isCheckable(product)) continue;
+          if (!product || !isIncluded(product)) continue;
           const domain = extractDomain(product.url);
           const storeProfile = await getStoreProfile(domain);
           const hadDomainRecipe = !!storeProfile?.domainRecipe;
@@ -157,14 +168,14 @@ export async function checkAllPrices(adapter: PlatformAdapter, triggeredBy: Trig
 
 /**
  * Clear the permission-blocked state on any product whose host access is now
- * present, then trigger a batch re-check. Routes through the `permission_granted`
+ * present, then check those products. Routes through the `permission_granted`
  * state transition (preserving pausedReason) and resets consecutiveErrors — the
  * block masked the real check outcome, so recovery is a clean retry. Self-limiting:
  * clearing errorMessage means a second onAdded finds nothing blocked.
  */
 export async function resumePermittedProducts(adapter: PlatformAdapter): Promise<void> {
   const products = await getProducts();
-  let resumed = 0;
+  const resumed = new Set<string>();
   for (const p of products) {
     if (isPermissionBlocked(p) && (await hasHostPermission(p.url))) {
       const saved = await changeProduct(p.id, (stored) =>
@@ -177,11 +188,11 @@ export async function resumePermittedProducts(adapter: PlatformAdapter): Promise
             }
           : stored
       );
-      if (saved) resumed++;
+      if (saved) resumed.add(saved.id);
     }
   }
-  if (resumed > 0) {
-    log.info('permission restored — resuming checks', { count: resumed });
-    await checkAllPrices(adapter, 'manual_all');
+  if (resumed.size > 0) {
+    log.info('permission restored — resuming checks', { count: resumed.size });
+    await checkAllPrices(adapter, 'manual_all', resumed);
   }
 }

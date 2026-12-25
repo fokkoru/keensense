@@ -13,7 +13,7 @@ import {
 } from '../shared/extraction';
 import { withPlatformData } from '../shared/platform-data';
 import { deriveVariantFamilyId } from '../shared/variant-family';
-import { extractDomain, inferIsoCurrency } from '../shared/price';
+import { extractDomain, inferIsoCurrency, isOtherCurrency, observedAmount } from '../shared/price';
 import { isStatedUnavailable } from '../domain/predicates';
 import { classifyText } from '../shared/availability';
 import type { ExtractionMethod, StorageData, StoreProfile } from '../shared/types';
@@ -215,14 +215,24 @@ export async function gatherProductObservation(
   const priceText = opts.priceText ?? found?.price ?? null;
   const priceCurrency =
     opts.currency ?? found?.currency ?? (priceText ? inferIsoCurrency(priceText, doc) : null);
-  const priceMethod: ExtractionMethod | null = opts.method ?? found?.method ?? null;
+  const picked = { text: priceText, currency: priceCurrency };
+  const inData = page.result && { text: page.result.price, currency: page.result.currency };
+  // Checks read a picked price from its element only if the page's data, which outlives a redesign,
+  // has another one. The recipe of a store would be read before that data.
+  const isInData =
+    !!opts.selector &&
+    !storeProfile?.domainRecipe &&
+    inData !== null &&
+    observedAmount({ price: picked }) === observedAmount({ price: inData }) &&
+    !isOtherCurrency(picked.currency, inData.currency);
+  const priceMethod: ExtractionMethod | null =
+    (isInData ? page.result?.method : opts.method) ?? found?.method ?? null;
 
   return {
     url,
     title: opts.title ?? structured?.title ?? doc.title ?? null,
     price: {
-      text: priceText,
-      currency: priceCurrency,
+      ...picked,
       selector: opts.selector ?? null,
       method: priceMethod,
     },

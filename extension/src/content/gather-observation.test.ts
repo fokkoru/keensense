@@ -288,3 +288,48 @@ describe('gatherProductObservation — availability.selector propagation', () =>
     expect(observation.availability.selector).toBeNull();
   });
 });
+
+describe('gatherProductObservation — a picked price', () => {
+  const profiles = vi.fn();
+  beforeEach(() => {
+    profiles.mockResolvedValue({});
+    vi.stubGlobal('chrome', { storage: { local: { get: profiles } } });
+    setDefaults();
+    extractionMock.extractWithLog.mockReturnValue({
+      result: { price: '80', currency: 'EUR', method: 'schema_jsonld' },
+      availability: 'unknown',
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetAllMocks();
+  });
+
+  const pick = async (priceText: string) => {
+    const { price } = await gatherProductObservation(
+      makeDoc('<b id="now"></b>'),
+      'https://shop.example.com/lamp',
+      { priceText, method: 'dom_selector', selector: '#now' }
+    );
+    return price;
+  };
+
+  it('is read from the data of the page later when that states the same one', async () => {
+    expect(await pick('€80.00')).toMatchObject({ selector: '#now', method: 'schema_jsonld' });
+  });
+
+  it.each(['€100.00', '$80.00'])(
+    'is read from its element when it is another one: %s',
+    async (text) => {
+      expect((await pick(text)).method).toBe('dom_selector');
+    }
+  );
+
+  it('is read from its element when the recipe of the store would be read before the data', async () => {
+    profiles.mockResolvedValue({
+      storeProfiles: { 'shop.example.com': { domainRecipe: { version: 1, fields: {} } } },
+    });
+    expect((await pick('€80.00')).method).toBe('dom_selector');
+  });
+});

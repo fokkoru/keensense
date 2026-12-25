@@ -25,7 +25,6 @@ import {
   dashboardUrl,
   pause,
   productHash,
-  requestSiteAccess,
   resume,
 } from '../ui/product-actions';
 import { needsAttention } from '../ui/product-issue';
@@ -34,6 +33,7 @@ import { stopTracking, useUndo } from '../ui/undo';
 import { UndoBar } from '../ui/UndoBar';
 import { DetectedView } from './DetectedView';
 import { IdleView } from './IdleView';
+import { pickOnPage } from './track';
 import { TrackedView } from './TrackedView';
 
 export function App() {
@@ -109,14 +109,8 @@ export function App() {
         ? ' is-lower'
         : '';
 
-  // The page can be read without access. Later checks need it, so ask while there is a click.
-  async function pickOnPage(type: typeof MSG.PICK_ELEMENT | typeof MSG.REPICK_ELEMENT) {
-    await requestSiteAccess(pageUrl!);
-    await chrome.runtime.sendMessage({ type });
-    window.close();
-  }
-  const pick = () => void pickOnPage(MSG.PICK_ELEMENT);
-  const repick = () => void pickOnPage(MSG.REPICK_ELEMENT);
+  const pick = () => void pickOnPage(pageUrl, MSG.PICK_ELEMENT);
+  const repick = () => void pickOnPage(pageUrl, MSG.REPICK_ELEMENT);
 
   const isAnyRunning = products.some((product) => !product.pausedReason);
   const productItems: (MenuItem | null)[] = isTrackedShown

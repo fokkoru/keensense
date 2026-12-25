@@ -255,11 +255,37 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
         listPrice: found.listPrice,
         variantAttributes: found.variantAttributes,
       });
-    if (trackedVariant || isPlatformPrice) {
-      return result ? fromPageData(result) : withoutPrice(null);
+    if (trackedVariant) return result ? fromPageData(result) : withoutPrice(null);
+
+    const selector = input.selector;
+    const readSelector = () => {
+      if (!selector) return null;
+      const start = performance.now();
+      const text = doc.querySelector(selector)?.textContent.trim();
+      const isPrice = text !== undefined && parsePrice(text) !== null;
+      const currency = isPrice ? (inferIsoCurrency(text, doc) ?? result?.currency ?? null) : null;
+      attempts.push({
+        method: 'dom_selector',
+        success: isPrice,
+        rawData: text?.slice(0, 500) ?? null,
+        price: text ?? null,
+        currency,
+        error: text === undefined ? `Selector "${selector}" not found` : null,
+        durationMs: Math.round(performance.now() - start),
+      });
+      return isPrice ? success({ price: text, currency, extractionMethod: 'dom_selector' }) : null;
+    };
+
+    // The user picked another price than the page's data or the recipe of the store gives.
+    const isPicked = !!selector && input.preferredMethod === 'dom_selector';
+    if (isPicked) {
+      const picked = readSelector();
+      if (picked) return picked;
+    } else if (result && isPlatformPrice) {
+      return fromPageData(result);
     }
 
-    // If preferred method is recipe or selector, try it for early exit
+    // If preferred method is recipe, try it for early exit
     if (input.preferredMethod === 'recipe' && input.recipe) {
       const recipeResult = executeStoredRecipe(doc, input.recipe);
       attempts.push(recipeResult.attempt);
@@ -270,27 +296,6 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
           extractionMethod: 'recipe',
           listPrice: recipeResult.listPrice,
           availability: recipeResult.attempt.availability,
-        });
-      }
-    }
-
-    if (input.preferredMethod === 'dom_selector' && input.selector) {
-      const prefSelectorEl = doc.querySelector(input.selector);
-      const selectorStart = performance.now();
-      attempts.push({
-        method: 'dom_selector',
-        success: !!prefSelectorEl,
-        rawData: prefSelectorEl ? (prefSelectorEl.textContent?.trim() ?? '').slice(0, 500) : null,
-        price: prefSelectorEl ? (prefSelectorEl.textContent?.trim() ?? null) : null,
-        currency: null,
-        error: prefSelectorEl ? null : `Selector "${input.selector}" not found`,
-        durationMs: Math.round(performance.now() - selectorStart),
-      });
-      if (prefSelectorEl) {
-        return success({
-          price: prefSelectorEl.textContent?.trim() ?? null,
-          currency: null,
-          extractionMethod: 'dom_selector',
         });
       }
     }
@@ -311,7 +316,7 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
     }
 
     // Try domain recipe fallback (only if per-product recipe wasn't tried or failed)
-    if (input.domainRecipe && !(input.recipe && input.preferredMethod !== 'recipe')) {
+    if (input.domainRecipe && !isPicked && !(input.recipe && input.preferredMethod !== 'recipe')) {
       const domainRecipeResult = executeStoredRecipe(doc, input.domainRecipe);
       attempts.push(domainRecipeResult.attempt);
       if (domainRecipeResult.price) {
@@ -325,32 +330,10 @@ export async function runExtraction(input: ExtractionInput): Promise<ScrapePrice
       }
     }
 
-    // Try CSS selector (skip if already tried as preferred)
-    const selectorEl =
-      input.selector && input.preferredMethod !== 'dom_selector'
-        ? doc.querySelector(input.selector)
-        : null;
-    if (input.selector && input.preferredMethod !== 'dom_selector') {
-      const selectorStart = performance.now();
-      attempts.push({
-        method: 'dom_selector',
-        success: !!selectorEl,
-        rawData: selectorEl ? (selectorEl.textContent?.trim() ?? '').slice(0, 500) : null,
-        price: selectorEl ? (selectorEl.textContent?.trim() ?? null) : null,
-        currency: null,
-        error: selectorEl ? null : `Selector "${input.selector}" not found`,
-        durationMs: Math.round(performance.now() - selectorStart),
-      });
-    }
-
-    if (result) return fromPageData(result);
-
-    if (selectorEl) {
-      return success({
-        price: selectorEl.textContent?.trim() ?? null,
-        currency: null,
-        extractionMethod: 'dom_selector',
-      });
+    if (!isPicked) {
+      if (result) return fromPageData(result);
+      const selected = readSelector();
+      if (selected) return selected;
     }
 
     // A sold-out product may state no price. The one an AI finds is then of another product.

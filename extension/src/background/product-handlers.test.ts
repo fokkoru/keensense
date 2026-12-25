@@ -163,6 +163,7 @@ describe('handleElementSelected — permission marking at creation', () => {
     const msg = { observation: makeObservation() } as ElementSelectedMsg;
     await handleElementSelected(msg, makeAdapter());
     expect(removeRecipe).not.toHaveBeenCalled();
+    msg.observation.price.method = 'schema_jsonld';
     await handleElementSelected(msg, makeAdapter());
     expect(removeRecipe).toHaveBeenCalledWith(addedProducts[0].id);
   });

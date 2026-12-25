@@ -126,7 +126,9 @@ async function prepareCheckState(
     recipe: recipe ?? undefined,
     domainRecipe,
     allowLlmRegeneration,
-    preferredMethod: technicalProfile?.preferredExtractionMethod ?? undefined,
+    preferredMethod: product.isPricePicked
+      ? 'dom_selector'
+      : (technicalProfile?.preferredExtractionMethod ?? undefined),
     variantId: product.variantId,
     variantAttributes: product.variantAttributes,
     availabilitySelector: product.availabilitySelector,
@@ -154,6 +156,22 @@ function needsReplay(product: TrackedProduct, response: ScrapePriceResponse): bo
     response.price === null &&
     !!product.selector &&
     !!product.variantSelector?.actions.length
+  );
+}
+
+/**
+ * The fetched HTML lacks the price that the user picked on the page, where scripts may add it. Once
+ * a recipe has read the price instead, no tab is needed.
+ */
+function lacksPickedPrice(product: TrackedProduct, response: ScrapePriceResponse): boolean {
+  return (
+    !!product.isPricePicked &&
+    product.extractionMethod === 'dom_selector' &&
+    response.extractionMethod !== 'dom_selector' &&
+    !response.trackedVariant &&
+    (response.error === 'no_price_found'
+      ? !hasSufficientObservation(product, response)
+      : response.price !== null)
   );
 }
 
@@ -234,6 +252,7 @@ async function routeAcquisition(
     response.technicalProfile?.requiresJsForPrice;
   const mayGainFromTab =
     ((!isSufficient || response.error) && mayNeedScripts) ||
+    lacksPickedPrice(product, response) ||
     // The shop knows the user's currency by a cookie, which only a tab sends.
     (response.price !== null && isOtherCurrency(product.currency, response.currency));
   if (!needsTab(response) && !mayGainFromTab) {
@@ -754,6 +773,9 @@ export async function processProductCheck(
   product: TrackedProduct,
   triggeredBy: TriggeredBy
 ): Promise<ScrapePriceResponse | null> {
+  // Without a connection no page loads, which says nothing about the product.
+  if (!navigator.onLine) return null;
+
   const checkStart = performance.now();
   const logId = crypto.randomUUID();
   const logTimestamp = Date.now();
@@ -802,6 +824,7 @@ export async function processProductCheck(
     try {
       state = await prepareCheckState(product, triggeredBy);
       const response = await routeAcquisition(ctx, state);
+      if (response.error && !navigator.onLine) return null;
       lastResponse = response;
       const outcome = await applyCheckResult(state, response);
       if (outcome.kind === 'discarded') return null;
@@ -840,7 +863,8 @@ export async function processProductCheck(
       // synchronous deadline passed). Not a product failure: don't increment
       // consecutiveErrors, don't change status, don't stamp lastCheckedAt — leave
       // it at the head of the oldest-first queue so it is retried first next tick.
-      if (ctx.signal.aborted || ctx.remainingMs() <= 0) {
+      // The same when the connection was lost.
+      if (ctx.signal.aborted || ctx.remainingMs() <= 0 || !navigator.onLine) {
         return null;
       }
 

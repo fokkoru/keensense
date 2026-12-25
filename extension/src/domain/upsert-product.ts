@@ -168,6 +168,8 @@ function applyPricedUpdate(
   if (obs.price.method) existing.extractionMethod = obs.price.method;
   if (obs.price.selector) existing.selector = obs.price.selector;
   else delete existing.selector;
+  if (obs.price.method === 'dom_selector') existing.isPricePicked = true;
+  else delete existing.isPricePicked;
   existing.title = obs.title || existing.title;
   if (isOtherCurrency(existing.currency, currency)) {
     existing.originalPrice = null;
@@ -236,6 +238,7 @@ function createPriced(
     title: obs.title || 'Untitled Product',
     extractionMethod: obs.price.method ?? null,
     ...(obs.price.selector ? { selector: obs.price.selector } : {}),
+    ...(obs.price.method === 'dom_selector' ? { isPricePicked: true } : {}),
     originalPrice: price,
     currentPrice: price,
     currency,

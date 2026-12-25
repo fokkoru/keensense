@@ -298,6 +298,27 @@ it('a new price for a tracked variant ends the note that the page gave none', ()
   expect(updated.product.priceMissingReason).toBeUndefined();
 });
 
+describe('upsertTrackedProduct — a price that only its element has', () => {
+  const save = (method: 'dom_selector' | 'schema_jsonld', products: TrackedProduct[]) =>
+    upsertTrackedProduct(
+      makeObservation({ price: { text: '$50', currency: 'USD', selector: '#now', method } }),
+      products,
+      { mode: 'priced' },
+      1,
+      () => 'id'
+    );
+
+  it('is marked until the user picks one that the data of the page has', () => {
+    const created = save('dom_selector', []);
+    expect(created).toMatchObject({ kind: 'created', product: { isPricePicked: true } });
+    const { product } = created as { product: TrackedProduct };
+    expect(save('schema_jsonld', [product])).toMatchObject({ kind: 'updated' });
+    expect(product.isPricePicked).toBeUndefined();
+    save('dom_selector', [product]);
+    expect(product.isPricePicked).toBe(true);
+  });
+});
+
 describe('upsertTrackedProduct — a product whose checks are off', () => {
   const pick = (saved: Partial<TrackedProduct>, classified: StockStatus | null = null) => {
     const created = upsertTrackedProduct(makeObservation(), [], { mode: 'priced' }, 1, () => 'id');

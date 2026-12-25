@@ -278,7 +278,7 @@ export async function handleElementSelected(
   }
 
   // The user picked another price than the recipe reads, and it would be read when the pick fails.
-  if (observation.price.method === 'dom_selector') await removeRecipe(outcome.product.id);
+  if (observation.price.selector) await removeRecipe(outcome.product.id);
   log.info('product updated', {
     title: outcome.product.title,
     price: formatPrice(outcome.product.currentPrice ?? 0, outcome.product.currency ?? ''),

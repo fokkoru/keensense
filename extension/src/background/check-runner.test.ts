@@ -33,8 +33,11 @@ vi.mock('./check-lock', () => ({
   withCheckRunLock: vi.fn(async () => undefined),
 }));
 
-import { orderForRun, resumePermittedProducts } from './check-runner';
+vi.mock('./check-orchestrator', () => ({ processProductCheck: vi.fn(async () => null) }));
+
+import { checkAllPrices, orderForRun, resumePermittedProducts } from './check-runner';
 import { withCheckRunLock } from './check-lock';
+import { processProductCheck } from './check-orchestrator';
 import { hasHostPermission } from './permissions';
 
 function makeBlocked(overrides: Partial<TrackedProduct> = {}): TrackedProduct {
@@ -85,6 +88,30 @@ describe('orderForRun', () => {
   });
 });
 
+describe('checkAllPrices', () => {
+  const idsOf = async (triggeredBy: 'alarm' | 'manual_all') => {
+    vi.mocked(processProductCheck).mockClear();
+    vi.mocked(withCheckRunLock).mockImplementationOnce(async (_, run) => void (await run()));
+    const context = {
+      openScrapeContext: async () => {},
+      closeScrapeContext: async () => {},
+    } as unknown as PlatformAdapter;
+    await checkAllPrices(context, triggeredBy);
+    return vi.mocked(processProductCheck).mock.calls.map(([, { id }]) => id);
+  };
+
+  it('includes the products whose checks stopped only when the user asks for it', async () => {
+    productsValue.current = [
+      makeBlocked({ id: 'active', status: 'active', errorMessage: undefined }),
+      makeBlocked({ id: 'stopped', errorMessage: 'fetch_failed' }),
+      makeBlocked({ id: 'paused', errorMessage: 'fetch_failed', pausedReason: 'user' }),
+      makeBlocked({ id: 'blocked' }),
+    ];
+    expect(await idsOf('alarm')).toEqual(['active']);
+    expect(await idsOf('manual_all')).toEqual(['active', 'stopped']);
+  });
+});
+
 describe('resumePermittedProducts', () => {
   beforeEach(() => {
     saved.length = 0;
@@ -117,6 +144,26 @@ describe('resumePermittedProducts', () => {
     // Batch re-check triggered exactly once, queued behind any in-flight run
     expect(vi.mocked(withCheckRunLock)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(withCheckRunLock).mock.calls[0][2]).toBe('wait-if-busy');
+  });
+
+  it('checks only the products that were waiting for the access', async () => {
+    productsValue.current = [
+      makeBlocked({ id: 'other', status: 'active', errorMessage: undefined }),
+      makeBlocked({ id: 'stopped', errorMessage: 'fetch_failed' }),
+      makeBlocked({ id: 'waiting' }),
+    ];
+    permittedUrls.add('https://example.com/item');
+    vi.mocked(processProductCheck).mockClear();
+    vi.mocked(withCheckRunLock).mockImplementationOnce(async (_, run) => {
+      productsValue.current = [...productsValue.current.slice(0, 2), saved.at(-1)!];
+      await run();
+    });
+    await resumePermittedProducts({
+      openScrapeContext: async () => {},
+      closeScrapeContext: async () => {},
+    } as unknown as PlatformAdapter);
+    const checked = vi.mocked(processProductCheck).mock.calls.map(([, { id }]) => id);
+    expect(checked).toEqual(['waiting']);
   });
 
   it('does not trigger a re-check when no blocked product is now permitted', async () => {
