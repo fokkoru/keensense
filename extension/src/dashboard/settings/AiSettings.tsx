@@ -81,8 +81,9 @@ export function AiSettings() {
     <section class="settings-section">
       <h2>AI</h2>
       <p class="hint">
-        Only for pages where nothing else finds the price. With OpenAI on, parts of those product
-        pages go to api.openai.com under your key.
+        AI reads the price where nothing else finds it. With OpenAI on, the text of those product
+        pages goes to api.openai.com under your key. The page of a product may also go there once,
+        when you add it.
       </p>
       {hasChromeAi && (
         <SwitchField

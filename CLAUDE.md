@@ -46,7 +46,7 @@ Static assets (`static/`) are copied into `dist/{chrome,firefox,edge,safari}/` b
 
 ### Extension Components
 
-**Background Core** (`src/background/background-core.ts`) — Central coordinator. Handles all message routing, product CRUD, scheduled price checks via `chrome.alarms` (hourly), price drop notifications. Platform-agnostic — receives a `PlatformAdapter` via `registerBackground()`.
+**Background Core** (`src/background/background-core.ts`) — Central coordinator. Handles all message routing, product CRUD, scheduled price checks via `chrome.alarms` (every 3 hours by default), price drop notifications. Platform-agnostic — receives a `PlatformAdapter` via `registerBackground()`.
 
 **Chrome Service Worker** (`src/background/service-worker.ts`) — Thin Chrome adapter. Manages the offscreen document lifecycle and delegates scraping via `chrome.runtime.sendMessage`. Check runs, store analysis and tracking overlap and share one offscreen document: it closes when the last of them releases it.
 
@@ -91,7 +91,7 @@ Do not name a shop in the code, tests, docs or `design/`. Recognise it by its pa
 - `shared/acquisition-policy.ts` — `computeAcquisitionPolicy()` combines three layered sources — platform constraints (static), per-domain learned signals (TTL'd), default — into a single `AcquisitionPolicy` consumed by `routeAcquisition`. `detectBotSignals()` runs the generic vendor matcher *and* the platform's `detectChallenge` hook; an HTTP 200 + challenge body flips `backgroundFetchBlocked`. Match only markers of the page a vendor serves *instead of* the shop: ordinary pages also load Cloudflare's `challenge-platform` and Turnstile scripts.
 - `background/store-intelligence.ts` — Three-tier store analysis engine (Tier 1: deterministic heuristics in service worker, Tier 2a/2b: Chrome AI in offscreen document). Produces `StoreIntelligence` cached on `StoreProfile.intelligence`
 - `shared/recipe-promotion.ts` — Domain recipe generalization from per-product DSL recipes (structural similarity, selector generalization, template fingerprinting)
-- `utils/selector.ts` — CSS selector generation from clicked elements (id → data-* → itemprop → class → nth-of-type path)
+- `utils/selector.ts` — CSS selector generation from clicked elements (id → data-* → itemprop → class → nth-of-type path). It takes the first that finds only this element, and skips attribute values and classes that repeat the price or tell the stock
 
 ### Acquisition Layers
 
@@ -108,11 +108,13 @@ Routing is driven by an `AcquisitionPolicy` (see `shared/acquisition-policy.ts`)
 
 Two answers need a background tab, on manual checks too: a platform with `siteCharacteristics.loadsVariantStockByScript` gave the price of the tracked variant but not its stock, or the page states only a price range and the product has a saved selector and variant actions. An open tab that gives such an answer does not replace the background tab.
 
-Tab budget per run: conservative (3/1), balanced (5/2), aggressive (8/4) for regular/variant checks. A product that needed a tab when the budget was used up is marked `isTabCheckDeferred`, and `orderForRun()` puts it first in the next run. Tab-heavy marketplaces consume the budget more quickly — users with many such products may want the aggressive preset. Tab extraction uses a two-pass strategy: Pass 1 runs live-DOM extraction (structured data + CSS selector via `price-extractor.js`); Pass 2 captures `outerHTML` and routes through the full extraction engine.
+Tab budget per run: conservative (3/1), balanced (5/2), aggressive (8/4) for regular/variant checks. A product that needed a tab when the budget was used up is marked `isTabCheckDeferred`, and `orderForRun()` puts it first in the next run. Tab-heavy marketplaces consume the budget more quickly — users with many such products may want the aggressive preset. Tab extraction uses a two-pass strategy: Pass 1 reads the selected options and the saved selector from the live DOM (`price-extractor.js`); its price counts only when the data is `unresolved`. Pass 2 captures `outerHTML` and routes through the full extraction engine.
 
 ### Storage Discipline
 
 All writes to `chrome.storage.local` go through `shared/storage.ts` wrappers, which apply `withStorageLock` + `withQuotaGuard`. Internal cross-writer calls (e.g. `removeProduct` deleting recipes and check logs) call private `*Unlocked` helpers inside one lock acquisition — never the public locked entries — because `navigator.locks` is non-reentrant.
+
+A check that ran without a connection (`navigator.onLine` is false) is dropped: it says nothing about the product. After five failures in a row the scheduled checks skip a product; "Check all prices" tries it again.
 
 A check takes seconds, and the user may pause, change or delete the product meanwhile. Save its result with `changeProduct()`, which hands you the stored product inside the lock; never write back fields of the copy read before the check. `changeStoreProfile()` does the same for a store.
 
@@ -135,7 +137,7 @@ The default `historyRetentionDays` for new installs is 90 (down from 365). Exist
 1. User opens the popup → `detect-probe.ts` reads the page → the popup shows the price it found
 2. User clicks "Track this price", or picks the price on the page → `ELEMENT_SELECTED` goes to the service worker
 3. Service worker stores product in `chrome.storage.local`
-4. Hourly alarm triggers → check orchestrator routes each product through acquisition layers → extraction engine runs all methods on acquired HTML → updates storage → sends notification on price drop (for a product with a target price, only when the price reaches it)
+4. Alarm triggers → check orchestrator routes each product through acquisition layers → extraction engine runs all methods on acquired HTML → updates storage → sends notification on price drop (for a product with a target price, only when the price reaches it)
 
 ### Domain Technical Profiling
 
@@ -143,7 +145,7 @@ The default `historyRetentionDays` for new installs is 90 (down from 365). Exist
 
 ### Price Extraction Priority
 
-Extraction methods are tried in order: Platform Data (variant extraction) → JSON-LD → Open Graph → Microdata → DSL Recipe → CSS Selector → Chrome AI → Cloud LLM. When the page's data tells the tracked variant from the others (`ScrapePriceResponse.trackedVariant` is set), the later methods do not run: they would read the default variant. `not_listed` and `unresolved` (e.g. the page states only a price range) are not errors: the last price stays, checks go on, and `TrackedProduct.priceMissingReason` makes the popup and dashboard say that the price is not updated. The same goes for `other_currency`: a price in a currency that surely differs from the saved one is not compared with it, after a tab was tried. `isOtherCurrency()` lets one dollar pass for another, yen for yuan, and a bare "$" for anything. `unavailable` (sold out and without a price) only stops the old price from counting as a deal. For `unresolved`, a tab may supply the price through the saved selector, but only if the options selected in it (`selectedAttributes` from `price-extractor.js`) are the tracked ones. Neither AI runs for a sold-out product: it may have no price, and an AI would take one from another product. Each attempt is logged in `CheckLogEntry.attempts` with timing data for diagnostics. All acquisition paths (tab and network) feed into the same unified extraction engine.
+Extraction methods are tried in order: Platform Data (variant extraction) → JSON-LD → Open Graph → Microdata → DSL Recipe → CSS Selector → Chrome AI → Cloud LLM. A product with `isPricePicked` is the exception: the user picked a price that the page's data did not state, so `runExtraction()` reads the selector first and never takes a price from that data, in a tab as in fetched HTML. When fetched HTML lacks the picked price, a tab is tried. When the page's data tells the tracked variant from the others (`ScrapePriceResponse.trackedVariant` is set), the later methods do not run: they would read the default variant. `not_listed` and `unresolved` (e.g. the page states only a price range) are not errors: the last price stays, checks go on, and `TrackedProduct.priceMissingReason` makes the popup and dashboard say that the price is not updated. The same goes for `other_currency`: a price in a currency that surely differs from the saved one is not compared with it, after a tab was tried. `isOtherCurrency()` lets one dollar pass for another, yen for yuan, and a bare "$" for anything. `unavailable` (sold out and without a price) only stops the old price from counting as a deal. For `unresolved`, a tab may supply the price through the saved selector, but only if the options selected in it (`selectedAttributes` from `price-extractor.js`) are the tracked ones. Neither AI runs for a sold-out product: it may have no price, and an AI would take one from another product. Each attempt is logged in `CheckLogEntry.attempts` with timing data for diagnostics. All acquisition paths (tab and network) feed into the same unified extraction engine.
 
 ### Cross-Browser Support
 
@@ -174,9 +176,9 @@ The Xcode project is a local build artifact — do not commit it to git. Re-run 
 
 Content script renders inside a Shadow DOM. Use DOM element construction (`createElement`, `textContent`, `appendChild`) — never `innerHTML` with interpolated values. Numeric values from `parsePrice()` formatted via `toFixed(2)` are safe but still prefer DOM construction.
 
-## CI
+## Checks
 
-`.github/workflows/ci.yml` runs on push to `main` and on pull requests: `npm ci`, `npm run lint`, `npm run format:check`, `npm test`, `npm run build`, and `bash scripts/check-platform-invariants.sh`. Run the same locally with:
+There is no CI workflow. Run the checks locally:
 
 ```
 make lint && make format-check && make test && make build && bash extension/scripts/check-platform-invariants.sh

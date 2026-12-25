@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective date**: 2026-12-22
+**Effective date**: 2026-12-24
 **Extension version**: 0.1.0
 
 ## Introduction
@@ -30,7 +30,7 @@ KeenSense does not collect, transmit, store, sell, or share user data with any t
 
 ## How Data Is Collected
 
-- **Content script**: When you click "Track Price", a content script is injected into the active tab to detect the product price using structured data (JSON-LD, Open Graph, Microdata) or a visual element picker
+- **Content script**: When you open the popup, a script reads the product and its price from the page in the active tab. When you choose to pick the price, a script lets you click it on the page
 - **Background HTTP fetches**: During scheduled price re-checks, the extension fetches product pages via HTTP to extract updated prices
 - **Background tabs**: For sites that require JavaScript to display prices, KeenSense may briefly open a background (non-active) tab to load the page, extract the price, then close the tab automatically. These tabs may appear in your tab bar for a few seconds and are limited to the URLs of products you have explicitly added
 - **User action**: All tracking is initiated explicitly by the user — KeenSense never automatically tracks pages you visit
@@ -49,7 +49,7 @@ KeenSense can optionally use Chrome's built-in AI APIs (Gemini Nano) for price e
 
 ## External LLM (Optional)
 
-If you turn on AI extraction in Settings and add your OpenAI API key and a model, KeenSense sends HTML from the product pages you track to OpenAI's API (`api.openai.com`) using your key. It does this once when you add a product, to read its details, and during price checks when other extraction methods fail. KeenSense asks OpenAI not to store the response. Opening the model field in Settings asks OpenAI for the list of models your key can use. This feature is:
+If you turn on AI extraction in Settings and add your OpenAI API key and a model, KeenSense sends HTML from the product pages you track to OpenAI's API (`api.openai.com`) using your key. It may do this once when you add a product, to read its details, and during price checks when other extraction methods fail. KeenSense asks OpenAI not to store the response. Opening the model field in Settings asks OpenAI for the list of models your key can use. This feature is:
 - **Off by default** — you must explicitly enable it and provide your own API key
 - **User-initiated** — the developer does not receive this data and has no access to your API key
 - **Limited in scope** — only HTML from product pages you track is sent. KeenSense trims it first, but what remains can be most of the page's text
@@ -77,7 +77,7 @@ Because all data is stored locally on your device, you have full control:
 - **Portability**: Your data is in `chrome.storage.local` and can be exported via browser developer tools
 - **Rectification**: Edit tracked products directly in the Dashboard
 
-**Legal basis for processing**: Contract performance — you explicitly request price tracking by clicking "Track Price" for each product.
+**Legal basis for processing**: Contract performance — you explicitly request price tracking when you add each product.
 
 ## Children's Privacy
 

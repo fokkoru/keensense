@@ -33,7 +33,7 @@
     <a href="https://github.com/fokkoru/keensense">Source</a>
   </nav>
   <h1>Privacy Policy</h1>
-  <p class="meta"><strong>Effective date</strong>: 2026-12-22 &middot; <strong>Extension version</strong>: 0.1.0</p>
+  <p class="meta"><strong>Effective date</strong>: 2026-12-24 &middot; <strong>Extension version</strong>: 0.1.0</p>
 
   <h2>Introduction</h2>
   <p>KeenSense is a browser extension that tracks product prices across retail websites. It is developed and maintained by fokko as a personal project. This privacy policy explains what data KeenSense accesses, how it is stored, and what network requests it makes.</p>
@@ -60,7 +60,7 @@
 
   <h2>How Data Is Collected</h2>
   <ul>
-    <li><strong>Content script</strong>: When you click "Track Price", a content script is injected into the active tab to detect the product price using structured data (JSON-LD, Open Graph, Microdata) or a visual element picker</li>
+    <li><strong>Content script</strong>: When you open the popup, a script reads the product and its price from the page in the active tab. When you choose to pick the price, a script lets you click it on the page</li>
     <li><strong>Background HTTP fetches</strong>: During scheduled price re-checks, the extension fetches product pages via HTTP to extract updated prices</li>
     <li><strong>Background tabs</strong>: For sites that require JavaScript to display prices, KeenSense may briefly open a background (non-active) tab to load the page, extract the price, then close the tab automatically. These tabs may appear in your tab bar for a few seconds and are limited to the URLs of products you have explicitly added</li>
     <li><strong>User action</strong>: All tracking is initiated explicitly by the user — KeenSense never automatically tracks pages you visit</li>
@@ -76,7 +76,7 @@
   <p>KeenSense can optionally use Chrome's built-in AI APIs (Gemini Nano) for price extraction when traditional methods fail. This processing runs entirely on your device. No data is sent to Google or any other service through this feature.</p>
 
   <h2>External LLM (Optional)</h2>
-  <p>If you turn on AI extraction in Settings and add your OpenAI API key and a model, KeenSense sends HTML from the product pages you track to OpenAI's API (<code>api.openai.com</code>) using your key. It does this once when you add a product, to read its details, and during price checks when other extraction methods fail. KeenSense asks OpenAI not to store the response. Opening the model field in Settings asks OpenAI for the list of models your key can use. This feature is:</p>
+  <p>If you turn on AI extraction in Settings and add your OpenAI API key and a model, KeenSense sends HTML from the product pages you track to OpenAI's API (<code>api.openai.com</code>) using your key. It may do this once when you add a product, to read its details, and during price checks when other extraction methods fail. KeenSense asks OpenAI not to store the response. Opening the model field in Settings asks OpenAI for the list of models your key can use. This feature is:</p>
   <ul>
     <li><strong>Off by default</strong> — you must explicitly enable it and provide your own API key</li>
     <li><strong>User-initiated</strong> — the developer does not receive this data and has no access to your API key</li>
@@ -104,7 +104,7 @@
     <li><strong>Portability</strong>: Your data is in <code>chrome.storage.local</code> and can be exported via browser developer tools</li>
     <li><strong>Rectification</strong>: Edit tracked products directly in the Dashboard</li>
   </ul>
-  <p><strong>Legal basis for processing</strong>: Contract performance — you explicitly request price tracking by clicking "Track Price" for each product.</p>
+  <p><strong>Legal basis for processing</strong>: Contract performance — you explicitly request price tracking when you add each product.</p>
 
   <h2>Children's Privacy</h2>
   <p>KeenSense is not directed at children under 13 and does not knowingly collect personal information from children. If you believe a child has provided personal data through this extension, please contact us.</p>
