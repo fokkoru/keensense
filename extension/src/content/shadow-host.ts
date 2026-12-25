@@ -45,6 +45,8 @@ export function getHost(): ShadowRoot {
     zIndex: '2147483647',
     isolation: 'isolate',
   } as CSSStyleDeclaration);
+  // The host has no children outside its shadow root, and some shops hide every empty `div`.
+  shadowHost.style.setProperty('display', 'block', 'important');
 
   shadowRoot = shadowHost.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
