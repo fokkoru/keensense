@@ -4,7 +4,7 @@ A Chrome/Firefox/Edge/Safari extension (Manifest V3) that tracks product prices 
 
 ## Install
 
-Store listings are not published yet. To run the extension locally, build it first (see [Develop](#develop)), then load the unpacked build:
+Install KeenSense for Chrome from the [Chrome Web Store](https://chromewebstore.google.com/detail/kaabpaogpiofhinbnineeejmdmcggcip). To run the extension locally, build it first (see [Develop](#develop)), then load the unpacked build:
 
 - **Chrome** — open `chrome://extensions`, enable Developer mode, "Load unpacked" → `extension/dist/chrome/`
 - **Edge** — open `edge://extensions`, enable Developer mode, "Load unpacked" → `extension/dist/edge/`
