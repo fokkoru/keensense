@@ -1,37 +1,41 @@
+import { classifyText } from '../shared/availability';
+
+const digitsOf = (text: string) => text.replace(/\D/g, '');
+
+/** Whether an attribute repeats the price or tells the stock, so that it changes together with them. */
+function isState(value: string, text: string): boolean {
+  const [inValue, inText] = [digitsOf(value), digitsOf(text)];
+  const isPrice = !!inValue && !!inText && (inText.includes(inValue) || inValue.includes(inText));
+  return isPrice || classifyText(value) !== 'unknown';
+}
+
+/** A selector that finds this element and no other one. */
 export function generateSelector(el: Element): string {
-  // Priority 1: id
-  if (el.id) {
-    return `#${CSS.escape(el.id)}`;
-  }
-
-  // Priority 2: data-* attributes (often stable)
-  for (const attr of el.attributes) {
-    if (attr.name.startsWith('data-') && attr.value) {
-      return `[${attr.name}="${CSS.escape(attr.value)}"]`;
-    }
-  }
-
-  // Priority 3: itemprop (semantic, stable on product pages)
-  const itemprop = el.getAttribute('itemprop');
-  if (itemprop) {
-    return `[itemprop="${CSS.escape(itemprop)}"]`;
-  }
-
-  // Priority 4: meaningful class combination + tag
-  const classes = Array.from(el.classList).filter(
-    (c) => !c.match(/^[a-z]{1,2}\d+/) // skip generated class names like "a1b2"
+  const text = el.textContent;
+  const attributes = [...el.attributes].filter(
+    ({ name, value }) => name.startsWith('data-') && value && !isState(value, text)
   );
-  if (classes.length > 0) {
-    const selector = `${el.tagName.toLowerCase()}.${classes.map((c) => CSS.escape(c)).join('.')}`;
-    if (document.querySelectorAll(selector).length === 1) {
-      return selector;
-    }
-  }
+  const itemprop = el.getAttribute('itemprop');
+  const classes = [...el.classList].filter(
+    (c) => !c.match(/^[a-z]{1,2}\d+/) && !isState(c, text) // skip generated class names like "a1b2"
+  );
+  // The most stable ones first
+  const candidates = [
+    ...(el.id ? [`#${CSS.escape(el.id)}`] : []),
+    ...attributes.map(({ name, value }) => `[${name}="${CSS.escape(value)}"]`),
+    ...(itemprop ? [`[itemprop="${CSS.escape(itemprop)}"]`] : []),
+    ...(classes.length > 0
+      ? [`${el.tagName.toLowerCase()}.${classes.map((c) => CSS.escape(c)).join('.')}`]
+      : []),
+  ];
+  const unique = candidates.find((s) => el.ownerDocument.querySelectorAll(s).length === 1);
+  return unique ?? pathTo(el);
+}
 
-  // Priority 5: nth-of-type path
+function pathTo(el: Element): string {
   const path: string[] = [];
   let current: Element | null = el;
-  while (current && current !== document.documentElement) {
+  while (current && current !== el.ownerDocument.documentElement) {
     const tag = current.tagName;
     let segment = tag.toLowerCase();
     const parent: Element | null = current.parentElement;
