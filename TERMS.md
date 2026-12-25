@@ -1,7 +1,7 @@
 # Terms of Service
 
 **Effective date**: 2026-04-14
-**Extension version**: 0.1.0
+**Extension version**: 0.2.0
 
 ## Acceptance
 

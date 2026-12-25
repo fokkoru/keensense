@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **Effective date**: 2026-12-24
-**Extension version**: 0.1.0
+**Extension version**: 0.2.0
 
 ## Introduction
 
